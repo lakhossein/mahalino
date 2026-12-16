@@ -191,8 +191,11 @@ E30.guide=(function(){
   function suggestions(){
     var col=E30.discAPI.collector(),ids=[],seen={};
     if(col.active){
-      if(col.confirming&&col.confirming.type==='final')ids=['confirm-current'];
-      else if(col.expecting==='hood')ids=hoodChoices.concat(['skip-preference',col.wf==='rent'||col.wf==='buy'?'sample':'start-service']);
+      if(col.confirming&&col.confirming.type==='final'){
+        ids=['confirm-current'];
+        // After the last optional answer or skip, a preview is still available before consent.
+        if(!col.confirming.listing&&(col.wf==='rent'||col.wf==='buy'))ids.push('sample');
+      }else if(col.expecting==='hood')ids=hoodChoices.concat(['skip-preference',col.wf==='rent'||col.wf==='buy'?'sample':'start-service']);
       else if(col.expecting==='persona')ids=['persona-student','persona-couple','persona-young','persona-family','skip-preference','sample'];
       else if(col.expecting)ids=['skip-preference',col.wf==='rent'||col.wf==='buy'?'sample':'start-service'];
       else{
