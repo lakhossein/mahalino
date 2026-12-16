@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [form-probe.cjs, e2e-independent-services-v033.cjs, e2e-criteria-v033.cjs, e2e-library-controls.cjs, e2e-priority-audit-v032.cjs, e2e-deterministic-guidance-v032.cjs]
+        suite: [e2e-forms-v034.cjs, e2e-priority-audit-v032.cjs, smoke-v032.js, e2e-deterministic-guidance-v032.cjs]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -25,52 +25,6 @@ jobs:
           QA_BASE_URL: http://127.0.0.1:8731/Mahalino%2BV0.34.html
           SUITE: ${{ matrix.suite }}
         run: |
-          cat > V0.34/qa/form-probe.cjs <<'END_PROBE'
-          'use strict';
-          const { chromium }=require('playwright');
-          (async()=>{
-           const browser=await chromium.launch({headless:true});
-           try{
-            for(const width of [390,1280]){
-             const page=await browser.newPage({viewport:{width,height:844}});
-             page.setDefaultTimeout(5000);
-             page.on('pageerror',e=>console.log('UI exception',e.message));
-             await page.goto(process.env.QA_BASE_URL);
-             await page.locator('.spl-heroacts [data-view="auth"]').click();
-             await page.locator('#au-phone').fill('abcdefghijk');
-             await page.locator('[data-act="auSend"]').click();
-             const otp=await page.locator('#au-otp').isVisible();
-             console.log('invalid phone advanced to OTP',width,otp);
-             if(otp)await page.locator('[data-act="auBack"]').click();
-             await page.locator('#au-phone').fill('۰۹۱۲۰۰۰۰۰۰۰');
-             await page.locator('#au-phone').press('Enter');
-             await page.locator('#au-otp').fill('۱۲۳۴');await page.locator('#au-otp').press('Enter');
-             await page.locator('#au-name').fill('تست');await page.locator('#au-name').press('Enter');
-             await page.locator('#chatIn').waitFor();
-             console.log('login',width,await page.evaluate(()=>({tokens:S.tokens,normalized:S.auth.phone==='09120000000',overflow:document.documentElement.scrollWidth-innerWidth})));
-             for (const id of ['visit','legal','escrow']){
-              const service=page.locator('#chatB [data-cba="e33Service"][data-service="'+id+'"]').last();
-              await service.click();
-              const field=page.locator('#chatB textarea[id^="e33-draft-"]').last();
-              const btn=page.locator('#chatB [data-cba="e33SaveDraft"]').last();
-              const txt='ب'.repeat(504)+'پایان';
-              const before=await page.evaluate(()=>S.reqs.length);
-              await field.fill(txt);const accepted=(await field.inputValue()).length;
-              await btn.click();
-              const info=await page.evaluate(n=>({created:S.reqs.length-n,savedLength:S.reqs[0]?.detail?.length,tail:S.reqs[0]?.detail?.endsWith('پایان'),success:document.querySelector('#chatB .msg.bot:last-child')?.textContent.includes('ذخیره شد')}),before);
-              console.log('long draft',width,id,accepted,info);
-              if(await field.isVisible()&&await btn.isEnabled()){
-               await field.fill('درخواست آزمایشی');await btn.click();
-               console.log('resubmitted same form',width,id,await page.evaluate(n=>S.reqs.length-n,before));
-              }
-             }
-             await page.reload();await page.locator('#chatIn').waitFor();
-             console.log('after reload',width,await page.evaluate(()=>({requests:S.reqs.length,openForms:document.querySelectorAll('#chatB [data-cba="e33SaveDraft"]').length})));
-             await page.close();
-            }
-           }finally{await browser.close()}
-          })().catch(e=>{console.error(e);process.exitCode=1});
-          END_PROBE
           python3 V0.34/qa/serve-artifact.py --port 8731 --directory V0.34 --ready /tmp/ready.json >/tmp/http.log 2>&1 &
           for n in {1..20}; do if [ -s /tmp/ready.json ]; then break; fi; sleep 1; done
           python3 V0.34/qa/verify-http-artifact.py "$QA_BASE_URL" V0.34/Mahalino+V0.34.html

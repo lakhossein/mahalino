@@ -105,6 +105,7 @@
           "CBACT.e33ResumeDetails",
           "CBACT.e33SaveDraft",
           "CBACT.e33Service",
+          "E30.commitDraft",
           "HIST.*.h",
           "S.liveHistory",
           "go"
@@ -129,6 +130,19 @@
       "exports": {
         "add": [
           "parseSearchMoneyFA"
+        ]
+      }
+    },
+    {
+      "slot": "v32-shell-js",
+      "imports": {
+        "remove": [
+          {
+            "name": "addReq",
+            "owners": [
+              "legacy-wallet-charts"
+            ]
+          }
         ]
       }
     },
@@ -277,6 +291,19 @@
             "name": "SCRIPTS",
             "owners": [
               "legacy-conversation"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "slot": "legacy-landing-views",
+      "imports": {
+        "add": [
+          {
+            "name": "qesc",
+            "owners": [
+              "legacy-utilities"
             ]
           }
         ]

@@ -922,6 +922,7 @@ async function snapshot(page){
   const rentalRows=['hoods','mk','list','day','time','visit','vform','vadd','ctr0'];
   await test('PA-RENT-VISIT-CONTRACT',async h=>{
    const {page,send,check,act}=h;await beginService(h,'rent');
+   await chip(h,'!hoods');
    await exerciseStep(h,'rent','hoods');await send('سعادت‌آباد');
    await exerciseStep(h,'rent','mk');await chip(h,'ok');
    await exerciseStep(h,'rent','list');
@@ -960,7 +961,7 @@ async function snapshot(page){
    const fixture=await page.evaluate(()=>{
     const w=wfNew('rent');w.data={signed:true,code:'AUDIT-TARGET',B:{depB:1e10,rentB:0},ctr:{finalized:true}};
     const other=wfNew('rent');other.data={signed:true,code:'AUDIT-OTHER',B:{depB:2e10,rentB:1e8}};
-    S.contracts=[{code:'AUDIT-TARGET',kind:'rent',status:'signed_internal',wfId:w.id,title:'قرارداد هدف'},
+    S.contracts=[{code:'AUDIT-TARGET',kind:'rent',status:'signed_internal',wfId:w.id,title:'قرارداد هدف',doc:{terms:{deposit:8500000000}}},
      {code:'AUDIT-OTHER',kind:'rent',status:'signed_internal',wfId:other.id,title:'قرارداد نامرتبط'}];save();
     return {id:w.id,other:JSON.stringify(other),contract:JSON.stringify(S.contracts[1])};
    });
@@ -977,7 +978,7 @@ async function snapshot(page){
     'Unconfirmed counterparty cannot authorize settlement');
    await chip(h,'confirmed');await exerciseStep(h,'rent','tai');await chip(h,'!skip');await chip(h,'!pay');
    await exerciseStep(h,'rent','tpay');
-   check(await page.evaluate(()=>!wd('rent').data.term.paid),'Viewing settlement does not pay');
+   check(await page.evaluate(()=>!wd('rent').data.term.paid&&rentalSettlementDeposit(wd('rent').data)===8500000000),'Settlement reads the signed deposit, never the search budget, and does not pay on view');
    await chip(h,'!pay');
    check(await page.evaluate(({id,other,contract})=>wfOf(id).done&&wfOf(id).data.term.paid&&
     S.contracts[0].status==='terminated'&&JSON.stringify(wfOf(JSON.parse(other).id))===other&&JSON.stringify(S.contracts[1])===contract,fixture),
@@ -991,6 +992,7 @@ async function snapshot(page){
   for(const staged of [false,true])await test('PA-PURCHASE-'+(staged?'STAGED':'SINGLE'),async h=>{
    const {page,send,check,act}=h;
    await page.evaluate(()=>{S.tokens=1000;save();renderTok()});await beginService(h,'buy');
+   await chip(h,'!hoods');
    await exerciseStep(h,'buy','hoods');await send('نارمک');
    await exerciseStep(h,'buy','mk');await chip(h,'ok');
    await exerciseStep(h,'buy','liq');await chip(h,'skip');

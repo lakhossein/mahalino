@@ -24,10 +24,12 @@ if(window.E29){try{E29.bus.emit('token.deduct',{txn:_txn,cost:c,svc:key,desc:des
 }
 function earn(n,cat,desc){S.tokens+=n;S.log.unshift({t:Date.now(),d:desc,c:n,cat:cat});save();renderTok();toast('+'+fa(n,0)+' کلید — '+desc)}
 function walletIn(a,d){S.wallet=(S.wallet||0)+a;S.wlog.unshift({t:Date.now(),d:d,a:a});save();renderTok();toast(' '+rial(a)+' به کیف پول واریز شد')}
-function addReq(cat,type,title,status,detail){
-  var id='R'+Date.now()+Math.floor(Math.random()*999);
-  S.reqs.unshift({id:id,cat:cat,type:type,title:title,status:status||'در انتظار',t:Date.now(),detail:detail||'',wf:S.active[wfModOfCat(cat)]||null});
-  save();return id;
+function addReq(cat,type,title,status,detail,draftId){
+  var id=draftId||'R'+Date.now()+Math.floor(Math.random()*999);
+  if(draftId&&findReqById(id))return id;
+  S.reqs.unshift({id:id,cat:cat,type:type,title:title,status:status||'در انتظار',t:Date.now(),detail:detail||'',wf:draftId?null:S.active[wfModOfCat(cat)]||null});
+  if(!save()&&draftId){S.reqs.shift();return null}
+  return id;
 }
 function setReq(id,st){var i;for(i=0;i<S.reqs.length;i++){if(S.reqs[i].id===id){S.reqs[i].status=st;save();return}}}
 function stB(s){var m={'در انتظار':'b-warn','تأیید شد':'b-ok','در حال انجام':'b-info','کامل شد':'b-ok','لغو شد':'b-bad'};return '<span class="badge '+(m[s]||'b-info')+'">'+s+'</span>'}

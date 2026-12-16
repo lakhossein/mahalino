@@ -448,13 +448,13 @@ SCRIPTS.rent=[
  chips:function(D){
   var c=[];
   if((D.saved||[]).length>=2){c.push([' مقایسهٔ ذخیره‌شده‌ها','!cmp'])}
-  c.push(['همهٔ آگهی‌ها','!all'],['بازگشت به محله‌ها','!back']);
+  c.push(['همهٔ آگهی‌ها','!all'],['بازگشت به محله‌ها','!hoods']);
   if(getPlaces().length)c.push(['فاصله‌ها','!dist']);
   return c},
  acts:{
   cmp:function(){cmpListModal('rent');botC('جدول مقایسه باز شد ✓',[['برو به بازدید','!skp']])},
   all:function(D){var ms=RLIST.filter(function(x){return !D.hood||x.hood===D.hood}),ok=ms.filter(function(x){return E30.flowsAPI.rentPass(x,D)}),no=ms.filter(function(x){return !E30.flowsAPI.rentPass(x,D)});botC('منطبق با الزام‌های شما: '+fa(ok.length,0)+' آگهی'+(no.length?' — '+fa(no.length,0)+' آگهی دیگر خارج از الزام‌هاست و «انطباق» حساب نمی‌شود':'')+':<div class="chcards">'+ok.concat(no).map(function(x){return chatListCard(x,D.listing===x.id)}).join('')+'</div>',[['برو به بازدید','!skp']])},
-  back:function(){ceJump('hoods')},
+  hoods:function(){ceJump('hoods')},
   dist:function(D){if(!D.listing){botC('اول یک ملک را «انتخاب» کنید.');return}var x=findL(D.listing);botC('<b>'+x.t+'</b>'+placesHTML(x.hood,8),[['نقشه','!map']])},
   map:function(){go('map')},
   skp:function(){if(!wd('rent').data.listing){botC('اول یک ملک را «انتخاب» کنید.');return}ceJump('day')}
@@ -627,13 +627,13 @@ SCRIPTS.buy=[
  chips:function(D){
   var c=[];
   if((D.savedB||[]).length>=2)c.push([' مقایسه','!cmp']);
-  c.push(['همهٔ آگهی‌ها','!all'],['محله‌ها','!back']);
+  c.push(['همهٔ آگهی‌ها','!all'],['محله‌ها','!hoods']);
   if(getPlaces().length)c.push(['فاصله‌ها','!dist']);
   return c},
  acts:{
   cmp:function(){cmpListModal('buy');botC('جدول باز شد ✓',[['برو به حقوقی','!skp']])},
   all:function(D){botC('همه:<div class="chcards">'+BLIST.filter(function(x){return !D.hood||x.hood===D.hood}).map(function(x){return chatBCard(x,D.blist===x.id)}).join('')+'</div>',[['برو به حقوقی','!skp']])},
-  back:function(){ceJump('hoods')},
+  hoods:function(){ceJump('hoods')},
   dist:function(D){if(!D.blist){botC('اول یک ملک «انتخاب» کنید.');return}var x=findB(D.blist);botC('<b>'+x.t+'</b>'+placesHTML(x.hood,8),[['نقشه','!map']])},
   map:function(){go('map')},
   skp:function(){if(!wd('buy').data.blist){botC('اول یک ملک «انتخاب» کنید.');return}ceJump('lgsc')}
@@ -784,7 +784,8 @@ SCRIPTS.mkt=[
   }
   if(!D.chosen)return ' از کارت پروژه‌ها «پیشنهادات» را باز کنید و یک پیمانکار را تأیید کنید.';
   var b=BIDS[D.chosen.b];
-  return ' پیمانکار انتخابی: '+b.n+' — '+rial(b.amt)+' • '+fa(b.dur,0)+' ماه<br> تأیید شد.';
+  return ' پیمانکار انتخابی: '+b.n+' — '+rial(b.amt)+' • '+fa(b.dur,0)+' ماه<br> تأیید شد.'+
+    '<div class="qr"><button data-cba="e33BuildProject" data-wf="'+qesc(S.active.mkt)+'">شروع ساخت و تأمین برای این پروژه</button></div>';
  },
  chips:function(D){
   var c=[];

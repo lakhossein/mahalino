@@ -29,7 +29,7 @@ VIEWS.auth=function(){
   var el=document.getElementById('v-auth'),h='<div class="card"><div class="ct">ورود / ثبت‌نام</div>';
   if(APH===0){
     h+='<p class="note">با شمارهٔ موبایل وارد شوید</p>'+
-    '<div class="srow"><div class="slab"><span>موبایل</span></div><input class="inp" id="au-phone" aria-label="شمارهٔ موبایل" placeholder="0912..." style="direction:ltr;text-align:left" value="'+APH_PHONE+'"></div>'+
+    '<div class="srow"><div class="slab"><span>موبایل</span></div><input class="inp" id="au-phone" type="tel" inputmode="tel" autocomplete="tel" aria-label="شمارهٔ موبایل" placeholder="0912..." style="direction:ltr;text-align:left" value="'+qesc(APH_PHONE)+'"></div>'+
     '<button class="btn btn-primary" data-act="auSend">دریافت کد</button> <button class="btn" data-act="auQuick">ورود سریع</button>';
   }else if(APH===1){
     h+='<p class="note">کد ورود نمایشی را وارد کنید: <b>1234</b></p>'+
@@ -51,10 +51,11 @@ VIEWS.auth=function(){
 var APH=0,APH_PHONE='';
 function doLogin(name){
   S.auth={name:name,phone:APH_PHONE||'09120000000',t:Date.now()};
-  if(!S.welcomed){S.tokens=500;S.welcomed=true;S.log.unshift({t:Date.now(),d:'هدیهٔ خوش‌آمدگویی',c:500,cat:'sub'})}
+  var firstWelcome=!S.welcomed;
+  if(firstWelcome){S.tokens=500;S.welcomed=true;S.log.unshift({t:Date.now(),d:'هدیهٔ خوش‌آمدگویی',c:500,cat:'sub'})}
   var p=S.pending||'landing';
   S.pending=null;save();
-  toast('خوش آمدید '+name+'! ۵۰۰ کلید هدیه');
+  toast('خوش آمدید '+name+'!'+(firstWelcome?' ۵۰۰ کلید هدیه':''));
   go(p);
 }
 

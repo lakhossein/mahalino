@@ -3616,10 +3616,12 @@ if(window.E29){try{E29.bus.emit('token.deduct',{txn:_txn,cost:c,svc:key,desc:des
 }
 function earn(n,cat,desc){S.tokens+=n;S.log.unshift({t:Date.now(),d:desc,c:n,cat:cat});save();renderTok();toast('+'+fa(n,0)+' کلید — '+desc)}
 function walletIn(a,d){S.wallet=(S.wallet||0)+a;S.wlog.unshift({t:Date.now(),d:d,a:a});save();renderTok();toast(' '+rial(a)+' به کیف پول واریز شد')}
-function addReq(cat,type,title,status,detail){
-  var id='R'+Date.now()+Math.floor(Math.random()*999);
-  S.reqs.unshift({id:id,cat:cat,type:type,title:title,status:status||'در انتظار',t:Date.now(),detail:detail||'',wf:S.active[wfModOfCat(cat)]||null});
-  save();return id;
+function addReq(cat,type,title,status,detail,draftId){
+  var id=draftId||'R'+Date.now()+Math.floor(Math.random()*999);
+  if(draftId&&findReqById(id))return id;
+  S.reqs.unshift({id:id,cat:cat,type:type,title:title,status:status||'در انتظار',t:Date.now(),detail:detail||'',wf:draftId?null:S.active[wfModOfCat(cat)]||null});
+  if(!save()&&draftId){S.reqs.shift();return null}
+  return id;
 }
 function setReq(id,st){var i;for(i=0;i<S.reqs.length;i++){if(S.reqs[i].id===id){S.reqs[i].status=st;save();return}}}
 function stB(s){var m={'در انتظار':'b-warn','تأیید شد':'b-ok','در حال انجام':'b-info','کامل شد':'b-ok','لغو شد':'b-bad'};return '<span class="badge '+(m[s]||'b-info')+'">'+s+'</span>'}
@@ -5522,13 +5524,13 @@ SCRIPTS.rent=[
  chips:function(D){
   var c=[];
   if((D.saved||[]).length>=2){c.push([' مقایسهٔ ذخیره‌شده‌ها','!cmp'])}
-  c.push(['همهٔ آگهی‌ها','!all'],['بازگشت به محله‌ها','!back']);
+  c.push(['همهٔ آگهی‌ها','!all'],['بازگشت به محله‌ها','!hoods']);
   if(getPlaces().length)c.push(['فاصله‌ها','!dist']);
   return c},
  acts:{
   cmp:function(){cmpListModal('rent');botC('جدول مقایسه باز شد ✓',[['برو به بازدید','!skp']])},
   all:function(D){var ms=RLIST.filter(function(x){return !D.hood||x.hood===D.hood}),ok=ms.filter(function(x){return E30.flowsAPI.rentPass(x,D)}),no=ms.filter(function(x){return !E30.flowsAPI.rentPass(x,D)});botC('منطبق با الزام‌های شما: '+fa(ok.length,0)+' آگهی'+(no.length?' — '+fa(no.length,0)+' آگهی دیگر خارج از الزام‌هاست و «انطباق» حساب نمی‌شود':'')+':<div class="chcards">'+ok.concat(no).map(function(x){return chatListCard(x,D.listing===x.id)}).join('')+'</div>',[['برو به بازدید','!skp']])},
-  back:function(){ceJump('hoods')},
+  hoods:function(){ceJump('hoods')},
   dist:function(D){if(!D.listing){botC('اول یک ملک را «انتخاب» کنید.');return}var x=findL(D.listing);botC('<b>'+x.t+'</b>'+placesHTML(x.hood,8),[['نقشه','!map']])},
   map:function(){go('map')},
   skp:function(){if(!wd('rent').data.listing){botC('اول یک ملک را «انتخاب» کنید.');return}ceJump('day')}
@@ -5701,13 +5703,13 @@ SCRIPTS.buy=[
  chips:function(D){
   var c=[];
   if((D.savedB||[]).length>=2)c.push([' مقایسه','!cmp']);
-  c.push(['همهٔ آگهی‌ها','!all'],['محله‌ها','!back']);
+  c.push(['همهٔ آگهی‌ها','!all'],['محله‌ها','!hoods']);
   if(getPlaces().length)c.push(['فاصله‌ها','!dist']);
   return c},
  acts:{
   cmp:function(){cmpListModal('buy');botC('جدول باز شد ✓',[['برو به حقوقی','!skp']])},
   all:function(D){botC('همه:<div class="chcards">'+BLIST.filter(function(x){return !D.hood||x.hood===D.hood}).map(function(x){return chatBCard(x,D.blist===x.id)}).join('')+'</div>',[['برو به حقوقی','!skp']])},
-  back:function(){ceJump('hoods')},
+  hoods:function(){ceJump('hoods')},
   dist:function(D){if(!D.blist){botC('اول یک ملک «انتخاب» کنید.');return}var x=findB(D.blist);botC('<b>'+x.t+'</b>'+placesHTML(x.hood,8),[['نقشه','!map']])},
   map:function(){go('map')},
   skp:function(){if(!wd('buy').data.blist){botC('اول یک ملک «انتخاب» کنید.');return}ceJump('lgsc')}
@@ -5858,7 +5860,8 @@ SCRIPTS.mkt=[
   }
   if(!D.chosen)return ' از کارت پروژه‌ها «پیشنهادات» را باز کنید و یک پیمانکار را تأیید کنید.';
   var b=BIDS[D.chosen.b];
-  return ' پیمانکار انتخابی: '+b.n+' — '+rial(b.amt)+' • '+fa(b.dur,0)+' ماه<br> تأیید شد.';
+  return ' پیمانکار انتخابی: '+b.n+' — '+rial(b.amt)+' • '+fa(b.dur,0)+' ماه<br> تأیید شد.'+
+    '<div class="qr"><button data-cba="e33BuildProject" data-wf="'+qesc(S.active.mkt)+'">شروع ساخت و تأمین برای این پروژه</button></div>';
  },
  chips:function(D){
   var c=[];
@@ -6506,7 +6509,7 @@ VIEWS.auth=function(){
   var el=document.getElementById('v-auth'),h='<div class="card"><div class="ct">ورود / ثبت‌نام</div>';
   if(APH===0){
     h+='<p class="note">با شمارهٔ موبایل وارد شوید</p>'+
-    '<div class="srow"><div class="slab"><span>موبایل</span></div><input class="inp" id="au-phone" aria-label="شمارهٔ موبایل" placeholder="0912..." style="direction:ltr;text-align:left" value="'+APH_PHONE+'"></div>'+
+    '<div class="srow"><div class="slab"><span>موبایل</span></div><input class="inp" id="au-phone" type="tel" inputmode="tel" autocomplete="tel" aria-label="شمارهٔ موبایل" placeholder="0912..." style="direction:ltr;text-align:left" value="'+qesc(APH_PHONE)+'"></div>'+
     '<button class="btn btn-primary" data-act="auSend">دریافت کد</button> <button class="btn" data-act="auQuick">ورود سریع</button>';
   }else if(APH===1){
     h+='<p class="note">کد ورود نمایشی را وارد کنید: <b>1234</b></p>'+
@@ -6528,10 +6531,11 @@ VIEWS.auth=function(){
 var APH=0,APH_PHONE='';
 function doLogin(name){
   S.auth={name:name,phone:APH_PHONE||'09120000000',t:Date.now()};
-  if(!S.welcomed){S.tokens=500;S.welcomed=true;S.log.unshift({t:Date.now(),d:'هدیهٔ خوش‌آمدگویی',c:500,cat:'sub'})}
+  var firstWelcome=!S.welcomed;
+  if(firstWelcome){S.tokens=500;S.welcomed=true;S.log.unshift({t:Date.now(),d:'هدیهٔ خوش‌آمدگویی',c:500,cat:'sub'})}
   var p=S.pending||'landing';
   S.pending=null;save();
-  toast('خوش آمدید '+name+'! ۵۰۰ کلید هدیه');
+  toast('خوش آمدید '+name+'!'+(firstWelcome?' ۵۰۰ کلید هدیه':''));
   go(p);
 }
 
@@ -8196,9 +8200,15 @@ ACT.menu=function(){setMenuOpen(!document.body.classList.contains('sideopen'))};
 ACT.frTog=function(el){var m=el.getAttribute('data-m');S.ui['fr_'+m]=!S.ui['fr_'+m];save();renderCurrent()};
 ACT.frF=function(el){var m=el.getAttribute('data-m');S.ui['frf_'+m]=el.getAttribute('data-f');save();renderCurrent()};
 ACT.auSend=function(){
-  var v=document.getElementById('au-phone').value.replace(/\s/g,'');
-  if(v.length<10){toast('شماره را کامل وارد کنید');return}
-  APH_PHONE=v;APH=1;VIEWS.auth();toast('کد ارسال شد — 1234');
+  var field=document.getElementById('au-phone');
+  var v=pd(field.value).replace(/[٠-٩]/g,function(c){return String(c.charCodeAt(0)-1632)})
+    .replace(/[\s-]/g,'').replace(/^(?:\+98|0098|98)(?=9\d{9}$)/,'0');
+  if(/^9\d{9}$/.test(v))v='0'+v;
+  if(!/^09\d{9}$/.test(v)){
+    field.setAttribute('aria-invalid','true');field.focus();
+    toast('شمارهٔ موبایل معتبر وارد کنید، مانند ۰۹۱۲۰۰۰۰۰۰۰');return;
+  }
+  APH_PHONE=v;APH=1;VIEWS.auth();toast('کد ورود نمایشی ۱۲۳۴ است');
 };
 ACT.auCheck=function(){
   var v=document.getElementById('au-otp').value.replace(/^\s+|\s+$/g,'');
@@ -19837,8 +19847,8 @@ E30.guide=(function(){
     if(a==='services'){CBACT.e30RequestService();return true}
     if(a==='guaranteed'){CBACT.e30RequestGRT();return true}
     if(a.indexOf('draft:')===0){
-      suspend();var key=a.split(':')[1],id='e33-draft-'+key;
-      botC('<b>'+esc(r.title)+'</b><p class="note">این درخواست در محلینو به صورت پیش‌درخواست ذخیره می‌شود؛ هیچ پرداخت، بازدید یا بررسی بیرونی انجام نمی‌گیرد.</p><div class="sect"><label>مشخصات ملک یا قرارداد<textarea class="inp" id="'+id+'" rows="3" placeholder="نشانی یا شناسه، زمان و توضیحات درخواست"></textarea></label><button data-cba="e33SaveDraft" data-service="'+r.id+'">ذخیره پیش‌درخواست</button></div>',null);return true;
+      suspend();var key=a.split(':')[1],id=E30.uid('e33-draft-'+key);
+      botC('<b>'+esc(r.title)+'</b><p class="note">این درخواست در محلینو به صورت پیش‌درخواست ذخیره می‌شود؛ هیچ پرداخت، بازدید یا بررسی بیرونی انجام نمی‌گیرد.</p><div class="sect"><label>مشخصات ملک یا قرارداد<textarea class="inp" id="'+id+'" rows="3" placeholder="نشانی یا شناسه، زمان و توضیحات درخواست"></textarea></label><button data-cba="e33SaveDraft" data-draft-id="'+E30.uid('R')+'" data-service="'+r.id+'">ذخیره پیش‌درخواست</button></div>',null);return true;
     }
     if(a==='saved'){showList(S.savedListings,'ملک‌های ذخیره‌شده','هنوز ملکی ذخیره نشده است.',function(x){return '<div class="kv"><span>'+esc(x.title||x.listingId||'ملک')+'</span><b>'+esc(x.kind||'ذخیره')+'</b></div>'});return true}
     if(a==='library'){showList(S.library,'آثار ذخیره‌شده','هنوز گزارشی در کتابخانه ذخیره نشده است.',function(x){return '<div class="kv"><span>'+esc(x.title||'گزارش')+'</span><b>'+esc(x.type||'سند')+'</b></div>'});return true}
@@ -19900,8 +19910,22 @@ E30.guide=(function(){
     CBACT.e33SaveDraft=function(el){
       var r=BY_ID[el.getAttribute('data-service')],box=el.closest('.sect'),input=box&&box.querySelector('textarea');
       if(!r||r.action.indexOf('draft:')!==0||!input||!input.value.trim()){toast('مشخصات درخواست را وارد کنید');return false}
-      var rid=addReq('svc','پیش‌درخواست',r.title,'در انتظار بررسی',input.value.trim().slice(0,500));
-      botC('پیش‌درخواست با شناسهٔ '+esc(rid)+' ذخیره شد؛ اقدامی بیرونی انجام نشده است.',null);return true;
+      return E30.commitDraft(el,'svc',r.title,'در انتظار بررسی',input.value.trim());
+    };
+    // A card has one durable request ID, even if opened again from an archived chat.
+    E30.commitDraft=function(el,category,title,status,detail){
+      var row=el.closest('.msg'),marker=row&&row.querySelector('.macts [data-ix]');
+      var message=marker&&HIST[Number(marker.getAttribute('data-ix'))];
+      if(!el.isConnected||!message||message.r!=='bot'||message.h.indexOf('data-cba="'+el.getAttribute('data-cba')+'"')<0)return false;
+      var rid=el.getAttribute('data-draft-id')||E30.uid('R');
+      var oldHtml=message.h,oldHistory=S.liveHistory;
+      message.h='<b>'+esc(title)+'</b><p>پیش‌درخواست با شناسهٔ <bdi>'+esc(rid)+'</bdi> ذخیره شد. اقدامی بیرونی انجام نشده است.</p>'+card();
+      S.liveHistory=HIST.slice();
+      if(!addReq(category,'پیش‌درخواست',title,status,detail,rid)){
+        message.h=oldHtml;S.liveHistory=oldHistory;
+        toast('پیش‌درخواست ذخیره نشد. متن را بررسی و دوباره تلاش کنید.');return false;
+      }
+      cr();toast('پیش‌درخواست ذخیره شد');return true;
     };
     ACT.newRequest=function(){closeModal();assistant();archiveContract();botC(serviceDirectory(),null)};
     ACT.svcs=function(){return selectService('services')};
@@ -19991,9 +20015,8 @@ E30.guide=(function(){
       var w=(S.wfs||[]).filter(function(w){return w.id===el.getAttribute('data-wf')&&!w.cancelled&&w.m==='mkt'})[0];
       var rawP=el.getAttribute('data-p'),rawB=el.getAttribute('data-b'),p=Number(rawP),b=Number(rawB);
       if(rawP==null||rawB==null||!Number.isInteger(p)||!Number.isInteger(b)||CE.f!=='mkt'||!w||w.done||w.data.chosen||w.data.role!=='emp'||S.active.mkt!==w.id||w.data.prjI!==p||!PRJ[p]||typeof BIDS==='undefined'||!BIDS[b]){toast('این انتخاب دیگر به پروژهٔ فعال مربوط نیست؛ دوباره پروژه را انتخاب کنید.');return false}
-      var result=ACT.mChoose(el);
-      if(activeBuildProject())botC('<div class="qr"><button data-cba="e33Service" data-service="build">شروع ساخت و تأمین برای این پروژه</button></div>',null);
-      return result;
+      // Keep the status prompt and workflow actions in the same assistant turn.
+      return ACT.mChoose(el);
     };
     CBACT.e31TermGuide=function(el){var code=el.getAttribute('data-code');if(code)return E29.termAI(code)};
     function startTermination(work,code){
@@ -20056,7 +20079,7 @@ E30.guide=(function(){
     botC=function(h,chips){
       var html=String(h||''),skip=/(تعارضی در شرایط|e30-paycard|e31-guide|data-e28ctr|e30-val-hood)/.test(html);
       var startup=CE.f==='gate'&&state().node==='home'&&CE.i===0;
-      if(startup&&S.auth&&CURRENT==='landing')html+=serviceDirectory();
+      if(startup&&S.auth&&CURRENT==='landing'&&!/e31-guide/.test(html))html+=serviceDirectory();
       if(!skip&&S.auth&&CURRENT==='landing'&&(startup||!(CE.f&&!E30.discAPI.active())||state().suspended||can(BY_ID['pause-service'],false))){
         html+=card();
       }
@@ -20677,27 +20700,25 @@ E30.init=function(){
       botC('<b>درخواست اولیهٔ اجارهٔ تضمینی (نمایشی)</b><p class="note">این مرحله فقط پیش‌درخواست را ذخیره می‌کند؛ ارزیابی ملک، تضمین پرداخت و قرارداد مدیریت بدون اجرای مراحل بعدی قطعی نیست.</p>'+
         '<div class="sect"><label>محدوده یا نشانی کلی ملک<input class="inp" id="e30-grt-address" placeholder="مثلاً سعادت‌آباد" autocomplete="off"></label>'+
         '<label>متراژ تقریبی<input class="inp" id="e30-grt-area" type="number" min="1" max="100000" placeholder="متر مربع"></label>'+
-        '<button class="btn btn-sm btn-primary" data-cba="e30SaveGRT">ذخیرهٔ پیش‌درخواست</button></div>',null);
+        '<button class="btn btn-sm btn-primary" data-cba="e30SaveGRT" data-draft-id="'+E30.uid('R')+'">ذخیرهٔ پیش‌درخواست</button></div>',null);
     };
-    CBACT.e30SaveGRT=function(){
-      var a=(document.getElementById('e30-grt-address')||{}).value||'';
-      var m=+(document.getElementById('e30-grt-area')||{}).value;
-      if(!a.trim()||!Number.isFinite(m)||m<=0){toast('محدودهٔ ملک و متراژ معتبر را وارد کنید');return}
-      var rid=addReq('grt','پیش‌درخواست','درخواست اولیهٔ اجارهٔ تضمینی — '+a.trim().slice(0,60),'در انتظار تکمیل',
-        'محدوده: '+a.trim().slice(0,120)+' · متراژ: '+m+' متر · صرفاً پیش‌نویس داخلی');
-      botC('پیش‌درخواست با شناسهٔ '+esc(rid)+' در همین مرورگر ثبت شد. این وضعیت تأیید صلاحیت ملک، تضمین اجاره یا انعقاد قرارداد نیست.',null);
+    CBACT.e30SaveGRT=function(el){
+      var box=el.closest('.sect'),a=box.querySelector('#e30-grt-address').value.trim();
+      var m=Number(box.querySelector('#e30-grt-area').value);
+      if(!a||!Number.isFinite(m)||m<1||m>100000){toast('محدودهٔ ملک و متراژ معتبر را وارد کنید');return}
+      return E30.commitDraft(el,'grt','درخواست اولیهٔ اجارهٔ تضمینی — '+a.slice(0,60),'در انتظار تکمیل',
+        'محدوده: '+a+' · متراژ: '+m+' متر · صرفاً پیش‌نویس داخلی');
     };
     CBACT.e30RequestService=function(){
       botC('<b>درخواست اولیهٔ خدمات ملک</b><p class="note">این فرم صرفاً پیش‌درخواست داخلی ثبت می‌کند؛ تأمین‌کننده و قیمت نهایی هنوز تعیین نشده است.</p>'+
         '<div class="sect"><label>نوع خدمت<select id="e30-svc-type" class="inp"><option>تعمیر و نگهداری</option><option>نظافت</option><option>بررسی تأسیسات</option></select></label>'+
         '<label>شرح کوتاه<textarea id="e30-svc-detail" class="inp" rows="2" placeholder="موضوع و محدودهٔ کار"></textarea></label>'+
-        '<button class="btn btn-sm btn-primary" data-cba="e30SaveService">ثبت پیش‌درخواست</button></div>',null);
+        '<button class="btn btn-sm btn-primary" data-cba="e30SaveService" data-draft-id="'+E30.uid('R')+'">ثبت پیش‌درخواست</button></div>',null);
     };
-    CBACT.e30SaveService=function(){
-      var kind=(document.getElementById('e30-svc-type')||{}).value||'',description=(document.getElementById('e30-svc-detail')||{}).value||'';
-      if(!description.trim()){toast('شرح خدمت را بنویسید');return}
-      var rid=addReq('svc','پیش‌درخواست',kind,'در انتظار تکمیل',description.trim().slice(0,300));
-      botC('پیش‌درخواست خدمات با شناسهٔ '+esc(rid)+' ذخیره شد؛ هنوز تأمین‌کننده، زمان، قیمت یا پرداختی تأیید نشده است.',null);
+    CBACT.e30SaveService=function(el){
+      var box=el.closest('.sect'),kind=box.querySelector('#e30-svc-type').value,description=box.querySelector('#e30-svc-detail').value.trim();
+      if(!description){toast('شرح خدمت را بنویسید');return}
+      return E30.commitDraft(el,'svc',kind,'در انتظار تکمیل',description);
     };
     ceSmart=function(t){
       var nt=normFa(String(t||''));

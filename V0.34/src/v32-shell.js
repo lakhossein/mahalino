@@ -549,27 +549,25 @@ E30.init=function(){
       botC('<b>درخواست اولیهٔ اجارهٔ تضمینی (نمایشی)</b><p class="note">این مرحله فقط پیش‌درخواست را ذخیره می‌کند؛ ارزیابی ملک، تضمین پرداخت و قرارداد مدیریت بدون اجرای مراحل بعدی قطعی نیست.</p>'+
         '<div class="sect"><label>محدوده یا نشانی کلی ملک<input class="inp" id="e30-grt-address" placeholder="مثلاً سعادت‌آباد" autocomplete="off"></label>'+
         '<label>متراژ تقریبی<input class="inp" id="e30-grt-area" type="number" min="1" max="100000" placeholder="متر مربع"></label>'+
-        '<button class="btn btn-sm btn-primary" data-cba="e30SaveGRT">ذخیرهٔ پیش‌درخواست</button></div>',null);
+        '<button class="btn btn-sm btn-primary" data-cba="e30SaveGRT" data-draft-id="'+E30.uid('R')+'">ذخیرهٔ پیش‌درخواست</button></div>',null);
     };
-    CBACT.e30SaveGRT=function(){
-      var a=(document.getElementById('e30-grt-address')||{}).value||'';
-      var m=+(document.getElementById('e30-grt-area')||{}).value;
-      if(!a.trim()||!Number.isFinite(m)||m<=0){toast('محدودهٔ ملک و متراژ معتبر را وارد کنید');return}
-      var rid=addReq('grt','پیش‌درخواست','درخواست اولیهٔ اجارهٔ تضمینی — '+a.trim().slice(0,60),'در انتظار تکمیل',
-        'محدوده: '+a.trim().slice(0,120)+' · متراژ: '+m+' متر · صرفاً پیش‌نویس داخلی');
-      botC('پیش‌درخواست با شناسهٔ '+esc(rid)+' در همین مرورگر ثبت شد. این وضعیت تأیید صلاحیت ملک، تضمین اجاره یا انعقاد قرارداد نیست.',null);
+    CBACT.e30SaveGRT=function(el){
+      var box=el.closest('.sect'),a=box.querySelector('#e30-grt-address').value.trim();
+      var m=Number(box.querySelector('#e30-grt-area').value);
+      if(!a||!Number.isFinite(m)||m<1||m>100000){toast('محدودهٔ ملک و متراژ معتبر را وارد کنید');return}
+      return E30.commitDraft(el,'grt','درخواست اولیهٔ اجارهٔ تضمینی — '+a.slice(0,60),'در انتظار تکمیل',
+        'محدوده: '+a+' · متراژ: '+m+' متر · صرفاً پیش‌نویس داخلی');
     };
     CBACT.e30RequestService=function(){
       botC('<b>درخواست اولیهٔ خدمات ملک</b><p class="note">این فرم صرفاً پیش‌درخواست داخلی ثبت می‌کند؛ تأمین‌کننده و قیمت نهایی هنوز تعیین نشده است.</p>'+
         '<div class="sect"><label>نوع خدمت<select id="e30-svc-type" class="inp"><option>تعمیر و نگهداری</option><option>نظافت</option><option>بررسی تأسیسات</option></select></label>'+
         '<label>شرح کوتاه<textarea id="e30-svc-detail" class="inp" rows="2" placeholder="موضوع و محدودهٔ کار"></textarea></label>'+
-        '<button class="btn btn-sm btn-primary" data-cba="e30SaveService">ثبت پیش‌درخواست</button></div>',null);
+        '<button class="btn btn-sm btn-primary" data-cba="e30SaveService" data-draft-id="'+E30.uid('R')+'">ثبت پیش‌درخواست</button></div>',null);
     };
-    CBACT.e30SaveService=function(){
-      var kind=(document.getElementById('e30-svc-type')||{}).value||'',description=(document.getElementById('e30-svc-detail')||{}).value||'';
-      if(!description.trim()){toast('شرح خدمت را بنویسید');return}
-      var rid=addReq('svc','پیش‌درخواست',kind,'در انتظار تکمیل',description.trim().slice(0,300));
-      botC('پیش‌درخواست خدمات با شناسهٔ '+esc(rid)+' ذخیره شد؛ هنوز تأمین‌کننده، زمان، قیمت یا پرداختی تأیید نشده است.',null);
+    CBACT.e30SaveService=function(el){
+      var box=el.closest('.sect'),kind=box.querySelector('#e30-svc-type').value,description=box.querySelector('#e30-svc-detail').value.trim();
+      if(!description){toast('شرح خدمت را بنویسید');return}
+      return E30.commitDraft(el,'svc',kind,'در انتظار تکمیل',description);
     };
     ceSmart=function(t){
       var nt=normFa(String(t||''));

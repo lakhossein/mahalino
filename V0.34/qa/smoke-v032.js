@@ -167,7 +167,7 @@ async function send(page,text){
   ok('hand-off into deterministic rent engine',st.ce==='rent',st);
   ok('confirmed rent EXACTLY as parsed — never the 500M default (defect 2.1)',st.rentB===st.expRentUp&&st.rentB!==500000000,{rentB:st.rentB,expected:st.expRentUp});
   ok('confirmed deposit preserved exactly',st.depB===st.expDep,{depB:st.depB,expected:st.expDep});
-  ok('explicit optional skip enters the neighborhood service without re-asking known size or beds',st.stepId==='hoods'&&st.beds===2&&st.minM2===60,st);
+  ok('explicit optional skip opens results with neighborhood access and retains size and beds',st.stepId==='list'&&await page.locator('#chatB [data-cv="!hoods"]').last().isVisible()&&st.beds===2&&st.minM2===60,st);
   ok('ambiguous «نوساز مهمه» never creates a hard age cutoff after optional skip',st.ageHard===false&&st.age>=20,st);
   ok('workflow record step synced with conversation stage (defect 2.4)',st.wfStep===st.stepIx+1,{wfStep:st.wfStep,ix:st.stepIx});
 

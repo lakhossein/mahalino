@@ -175,9 +175,15 @@ ACT.menu=function(){setMenuOpen(!document.body.classList.contains('sideopen'))};
 ACT.frTog=function(el){var m=el.getAttribute('data-m');S.ui['fr_'+m]=!S.ui['fr_'+m];save();renderCurrent()};
 ACT.frF=function(el){var m=el.getAttribute('data-m');S.ui['frf_'+m]=el.getAttribute('data-f');save();renderCurrent()};
 ACT.auSend=function(){
-  var v=document.getElementById('au-phone').value.replace(/\s/g,'');
-  if(v.length<10){toast('شماره را کامل وارد کنید');return}
-  APH_PHONE=v;APH=1;VIEWS.auth();toast('کد ارسال شد — 1234');
+  var field=document.getElementById('au-phone');
+  var v=pd(field.value).replace(/[٠-٩]/g,function(c){return String(c.charCodeAt(0)-1632)})
+    .replace(/[\s-]/g,'').replace(/^(?:\+98|0098|98)(?=9\d{9}$)/,'0');
+  if(/^9\d{9}$/.test(v))v='0'+v;
+  if(!/^09\d{9}$/.test(v)){
+    field.setAttribute('aria-invalid','true');field.focus();
+    toast('شمارهٔ موبایل معتبر وارد کنید، مانند ۰۹۱۲۰۰۰۰۰۰۰');return;
+  }
+  APH_PHONE=v;APH=1;VIEWS.auth();toast('کد ورود نمایشی ۱۲۳۴ است');
 };
 ACT.auCheck=function(){
   var v=document.getElementById('au-otp').value.replace(/^\s+|\s+$/g,'');
