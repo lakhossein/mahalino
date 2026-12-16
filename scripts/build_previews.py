@@ -2,7 +2,7 @@
 """Package archived V0.* prototypes as shareable GitHub Pages previews and ZIPs.
 
 Original version folders are read-only inputs. Runtime/build dependency gates
-for V0.30 and V0.31 are enforced by their separate GitHub Actions workflows.
+for V0.30 through V0.34 are enforced by their separate GitHub Actions workflows.
 """
 from __future__ import annotations
 
@@ -21,6 +21,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "build" / "pages"
 VERSION_PATTERN = re.compile(r"V0\.(\d+)$")
+SOURCE_VERSIONS = (30, 31, 32, 33, 34)
 EXCLUDED_DIRS = {"node_modules", "qa", "research", "screenshots", "__pycache__", ".git"}
 EXCLUDED_FILES = {"desktop.ini", ".ds_store", "thumbs.db", "package.json", "package-lock.json"}
 
@@ -46,7 +47,7 @@ def entry_file(folder: Path) -> Path:
 def exclude(directory: str, names: list[str]) -> set[str]:
     ignored = set()
     version_root = Path(directory).name
-    retained_builder = {"V0.30": "build_v030.js", "V0.31": "build_v031.js", "V0.32": "build_v032.js", "V0.33": "build_v033.js"}.get(version_root)
+    retained_builder = {f"V0.{n}": f"build_v0{n}.js" for n in SOURCE_VERSIONS}.get(version_root)
     for name in names:
         path = Path(directory) / name
         lower = name.lower()
@@ -98,7 +99,7 @@ def populate(output: Path) -> list[int]:
         target = output / slug
         shutil.copytree(folder, target, ignore=exclude)
         shutil.copy2(entry_file(folder), target / "index.html")
-        manifest = {"kind": "rebuildable-source" if number in (30, 31, 32, 33) else "runtime-archive",
+        manifest = {"kind": "rebuildable-source" if number in SOURCE_VERSIONS else "runtime-archive",
                     "files": {p.relative_to(target).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
                               for p in sorted(target.rglob("*")) if p.is_file()}}
         (target / "package-manifest.json").write_text(json.dumps(manifest, sort_keys=True), encoding="utf-8")
@@ -127,7 +128,7 @@ def verify(numbers: list[int], output: Path | None = None) -> None:
             assert set(bundle.namelist()) == set(manifest["files"]) | {"package-manifest.json"}
             for name, digest in manifest["files"].items():
                 assert hashlib.sha256(bundle.read(name)).hexdigest() == digest
-            if number in (30, 31, 32, 33):
+            if number in SOURCE_VERSIONS:
                 assert f"build_v0{number}.js" in manifest["files"] and "README.md" in manifest["files"]
         class ResourceParser(HTMLParser):
             def handle_starttag(self, tag, attrs):
