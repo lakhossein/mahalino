@@ -5,6 +5,12 @@
       "imports": {
         "add": [
           {
+            "name": "OSM",
+            "owners": [
+              "legacy-sample-data"
+            ]
+          },
+          {
             "name": "addReq",
             "owners": [
               "legacy-wallet-charts"
@@ -105,6 +111,7 @@
           "CBACT.e33ResumeDetails",
           "CBACT.e33SaveDraft",
           "CBACT.e33Service",
+          "CBACT.e34Pick",
           "E30.commitDraft",
           "HIST.*.h",
           "S.liveHistory",
@@ -116,6 +123,12 @@
       "slot": "v32-intel-js",
       "imports": {
         "add": [
+          {
+            "name": "SCRIPTS",
+            "owners": [
+              "legacy-conversation"
+            ]
+          },
           {
             "name": "parseSearchMoneyFA",
             "owners": [

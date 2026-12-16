@@ -155,8 +155,8 @@ E30.flows=(function(){
     {id:'s_role',q:'به چه عنوانی ملک را می‌فروشید؟',chips:function(){return [['مالک شخصی','owner'],['نمایندهٔ مالک','agent'],['سازنده','developer'],['وارث','heir']]},
      set:function(D,v){D.sellerRole=v;return null}},
     {id:'s_own',q:'وضعیت مالکیت ملک را دقیق بگویید:',
-     chips:function(){return [['سند شخصی دارد','single'],['ارثی است','inherited'],['مشاعی (شرکا دارد)','joint'],['مدیرتبع/رهن','mort']]},
-     set:function(D,v){D.ownership=v;if(v==='inherited')D.docs='ورثه‌ای';if(v==='mort')D.docs='رهن/مادهٔ ۱۰۰';if(v==='single')D.docs='سند تک‌برگ';return null}},
+     chips:function(){return [['مالکیت شخصی','single'],['ارثی است','inherited'],['مشاعی (شرکا دارد)','joint'],['مدیرتبع/رهن','mort']]},
+     set:function(D,v){D.ownership=v;if(v==='inherited')D.docs='ورثه‌ای';if(v==='mort')D.docs='رهن/مادهٔ ۱۰۰';return null}},
     {id:'s_docs',pre:function(D){return D.ownership==='inherited'||D.ownership==='joint'},
      q:function(D){return D.ownership==='inherited'?'انحصار وراثت صادر شده است؟':'توافق همهٔ شرکا را برای فروش دارید؟'},
      chips:function(){return [['بله','yes'],['خیر','no'],['نمی‌دانم','unknown']]},
@@ -213,7 +213,7 @@ E30.flows=(function(){
     {id:'s_inq',q:function(D){var amount=offerAt(D,0.96);return 'شبیه‌سازی ورود پیشنهاد خریدار: <b>'+rial(amount)+'</b> (۴٪ زیر قیمت اعلامی). '+(!offerMeetsFloor(D,amount)?'<b>این پیشنهاد زیر کف قیمت تعیین‌شدهٔ شماست و قابل پذیرش مستقیم نیست.</b> ':'')+'با این پیشنهاد چه می‌کنید؟'},
      chips:function(D){var c=[['رد پیشنهاد','!no'],['مذاکره','!neg']];if(offerMeetsFloor(D,offerAt(D,0.96)))c.push(['قبول پیشنهاد','!yes']);return c},
      acts:{
-       no:function(D){botC('پیشنهاد زیر کف شما رد شد — آگهی سر جای خودش می‌ماند.',null);ceJump('s_done')},
+       no:function(D){botC((offerMeetsFloor(D,offerAt(D,0.96))?'پیشنهاد خریدار رد شد.':'پیشنهاد زیر کف شما رد شد.')+' آگهی در وضعیت آمادهٔ انتشار باقی می‌ماند.',null);ceJump('s_done')},
        neg:function(D){var c=offerAt(D,0.97);if(!offerMeetsFloor(D,c)){c=Number(D.minprice);botC('پیشنهاد متقابل روی کف مجاز شما — '+rial(c)+' — ثبت شد. پذیرش طرف مقابل صرفاً در این شبیه‌سازی فرض می‌شود.',null)}else botC('پیشنهاد متقابل '+rial(c)+' (تقریباً ۳٪ زیر قیمت) ثبت شد. پذیرش طرف مقابل صرفاً در این شبیه‌سازی فرض می‌شود.',null);D.deal=c;ceJump('s_ctr')},
        yes:function(D){var c=offerAt(D,0.96);if(!offerMeetsFloor(D,c)){botC('این مبلغ زیر کف قیمت شماست؛ توافق ثبت نشد. لطفاً رد یا مذاکره را انتخاب کنید.',null);return}D.deal=c;botC('با پیشنهاد خریدار — '+rial(c)+' — در شبیه‌سازی توافق اولیه شد ✓',null);ceJump('s_ctr')}
      }},
@@ -381,11 +381,23 @@ E30.flows=(function(){
      acts:{save:function(D){addReq('landlord','مشاورهٔ قیمت','بررسی قیمت نمونهٔ '+findH(D.hood).n,'مشاوره انجام شد','هیچ آگهی‌ای ثبت یا منتشر نشده است');D.adviceSaved=true;save();botC('✓ فقط نتیجهٔ مشاورهٔ نمونه ذخیره شد؛ آگهی‌ای ثبت نشد.',null);ceEnd()},end:function(D){D.adviceSaved=false;CE.f=null;save();if(typeof renderChatMeta==='function')renderChatMeta();botC('مشاورهٔ قیمت بدون ثبت آگهی یا درخواست جدید به پایان رسید.',[['منوی اصلی','!menu']])}}},
     {id:'l_price',pre:function(D){return D.ltype==='res'},q:function(D){
        var h=D.hood?findH(D.hood):HOODS[0];
-       return 'بازهٔ رایج '+esc(h.n)+' (نمونهٔ سامانه): ودیعه '+rial(h.avgDep)+' با اجارهٔ '+rial(h.avgRent)+'. چه ترکیبی مدنظرتان است؟'},
+       return 'بازهٔ رایج '+esc(h.n)+' (نمونهٔ سامانه): ودیعه '+rial(h.avgDep)+' با اجارهٔ '+rial(h.avgRent)+'. ودیعه و اجاره را با هم بنویسید (مثلاً «۱ میلیارد ودیعه و ۲۰ میلیون اجاره») یا اول فقط ودیعه را وارد کنید.'},
      kind:'num',
-     set:function(D,v){var m=parseMoneyFA(v);if(!m||!m.ok)return 'ERR';D.ask_dep=m.value;return null},
+     set:function(D,v){
+       if(/[-−]|منفی/.test(v))return 'ERR';
+       var pair=E30.discAPI.scanAmounts(v,true);
+       if(!pair)return 'ERR';
+       if(pair.rent||/اجاره|کرایه|ماهی|ماهانه/.test(v)){
+         if(!pair.rent)return 'ERR';
+         if(!pair.dep||pair.dep[0]!==pair.dep[1]||pair.rent[0]!==pair.rent[1]||!(pair.dep[0]>0&&pair.rent[0]>=0))return 'ERR';
+         D.ask_dep=pair.dep[0];D.ask_rent=pair.rent[0];D.zeroRent=D.ask_rent===0;D.quotedTogether=true;
+         return null;
+       }
+       var m=parseMoneyFA(v);if(!m||!m.ok||!(m.value>0))return 'ERR';
+       D.ask_dep=m.value;D.quotedTogether=false;return null;
+     },
      err:'ودیعهٔ درخواستی را به تومان بنویسید.'},
-    {id:'l_rent',pre:function(D){return D.ltype==='res'},kind:'num',q:'اجارهٔ ماهانهٔ درخواستی؟ (تومان — یا «صفر» برای رهن کامل)',
+    {id:'l_rent',pre:function(D){return D.ltype==='res'&&!D.quotedTogether},kind:'num',q:'اجارهٔ ماهانهٔ درخواستی؟ (تومان — یا «صفر» برای رهن کامل)',
      set:function(D,v){if(/^(?:صفر|0|۰)$|بدون اجاره/.test(String(v).trim())){D.ask_rent=0;D.zeroRent=true;return null}var m=parseMoneyFA(v);if(!m||!m.ok)return 'ERR';D.ask_rent=m.value;D.zeroRent=false;return null},
      err:'اجاره را به تومان بنویسید.'},
     {id:'l_rules',pre:function(D){return D.ltype==='res'},q:'شرط‌های اجاره؟ (چند مورد را با ویرگول بنویسید — یا «ندارد»)',kind:'text',

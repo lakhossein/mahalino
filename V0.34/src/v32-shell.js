@@ -82,7 +82,6 @@ E30.autoRun=function(){
        whose steps do not use the generic st.money parser. */
     try{done=st.set?moneyCanonical(function(){return st.set(wd(CE.f).data,val)}):null}catch(e){if(typeof MahalinoDiagnostics!=='undefined')MahalinoDiagnostics.record('v32-shell.js:83',e,'caught');break}
     if(done==='ERR')break;
-    botC('✓ همین را از حرف‌های قبلی‌تان داشتم — دوباره نمی‌پرسم.');
     CE.i++;CE.li=0;save();
   }
   try{E30.flowsAPI.syncStage()}catch(e){if(typeof MahalinoDiagnostics!=='undefined')MahalinoDiagnostics.record('v32-shell.js:88',e,'caught');}
@@ -158,7 +157,14 @@ E30.init=function(){
       if(E28.ctrDone!==D.code){
         E28.ctrDone=D.code;
         var term=E28.terminationButton(kind,D);
-        botC('قرارداد داخلی <b dir="ltr">'+esc(D.code)+'</b> ثبت شد. این ثبت رسمی نیست.'+(term?'<div class="racts">'+term+'</div>':''),null);
+        var step=CE.f&&SCRIPTS[CE.f]&&SCRIPTS[CE.f][CE.i],next=null;
+        if(kind==='buy'&&step&&D.ctr&&D.ctr.finalized){
+          if(CE.f==='buy'&&step.id==='buy_ctr'&&wd('buy').data===D)
+            next=[['ادامه پس از ثبت قرارداد','!continue']];
+          if(CE.f==='sell'&&step.id==='s_ctr'&&D.ctr.draftCode&&wd('sell').data.sellerContractDraft===D.ctr.draftCode)
+            next=[['بررسی وضعیت قرارداد','!status']];
+        }
+        botC('قرارداد داخلی <b dir="ltr">'+esc(D.code)+'</b> ثبت شد. این ثبت رسمی نیست.'+(term?'<div class="racts">'+term+'</div>':''),next);
       }
       return done;
     };

@@ -3012,6 +3012,7 @@ body.authed.widemain .ch-main{width:100%;max-width:1280px;min-width:0;margin-inl
 .ch-main .msg.bot>.bub{width:100%;min-width:0;box-sizing:border-box}
 .e31-price-chart{display:grid;gap:16px;margin-block:20px;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
 .e31-price-row{display:grid;grid-template-columns:minmax(90px,1fr) minmax(90px,3fr) minmax(140px,1fr);align-items:center;gap:16px;min-width:0}
+.e34-hood-info{grid-column:1/-1;color:var(--muted);font-size:12px;line-height:1.9;overflow-wrap:anywhere}
 .e31-price-label,.e31-price-value{overflow-wrap:anywhere}
 .e31-price-value{font-variant-numeric:tabular-nums;text-align:end;font-size:12px}
 .e31-price-track{height:16px;border-radius:4px;background:var(--surface-2);overflow:hidden}
@@ -6015,14 +6016,20 @@ CBACT.caddH=function(el){
   }
   save();toast((i>=0?'حذف شد':'اضافه شد ('+fa(D.cmpH.length,0)+'/۳)'));
 };
-CBACT.selL=function(el){var D=wd('rent').data,x=findL(el.getAttribute('data-l'));if(!x||!E30.flowsAPI.rentPass(x,D)){toast('این آگهی با الزام‌های قطعی شما منطبق نیست؛ ابتدا فیلترها را آگاهانه اصلاح کنید.');return}D.listing=x.id;save();if(CURRENT==='rent')renderCurrent();botC('✓ انتخاب شد.',[['بازدید','!skp'],['مقایسه','!cmp']])};
+CBACT.selL=function(el){
+  var id=typeof el==='string'?el:el.getAttribute('data-l');
+  var D=wd('rent').data,x=findL(id);
+  if(!x||x.id!==id||!E30.flowsAPI.rentPass(x,D)){toast('این آگهی با الزام‌های قطعی شما منطبق نیست؛ ابتدا فیلترها را آگاهانه اصلاح کنید.');return}D.listing=x.id;save();if(CURRENT==='rent')renderCurrent();botC('✓ انتخاب شد.',[['بازدید','!skp'],['مقایسه','!cmp']])};
 CBACT.detL=function(el){
   var x=findL(el.getAttribute('data-l'));
   if(!spend('detail','rent','جزئیات '+x.t))return;
   botC(' <b>'+x.t+'</b> — '+findH(x.hood).n+'<br>• اجاره '+rial(x.rent)+' • رهن '+rial(x.dep)+'<br>• '+fa(x.m2,0)+' متر • '+fa(x.age,0)+' ساله • طبقهٔ '+fa(x.floor,0)+' • '+fa(x.beds,0)+' خواب<br>• '+esc(placeText(x.hood,2))+' • ★ '+fa(x.rate,1)+'<div class="qr"><button data-act="vtour" data-id="'+x.id+'">تور مجازی</button></div>',null);
 };
 CBACT.savL=function(el){var D=wd('rent').data;if(!D.saved){D.saved=[]}var id=el.getAttribute('data-l'),i=D.saved.indexOf(id);if(i>=0){D.saved.splice(i,1)}else{D.saved.push(id)}save();toast((i>=0?'حذف':'★ '+fa(D.saved.length,0)))};
-CBACT.selB=function(el){var D=wd('buy').data,x=findB(el.getAttribute('data-l'));if(!x||!E30.flowsAPI.buyPass(x,D)){toast('این آگهی با سقف بودجه یا الزام‌های قطعی شما منطبق نیست؛ ابتدا محدودیت‌ها را اصلاح کنید.');return}D.blist=x.id;save();if(CURRENT==='buy')renderCurrent();botC('✓ انتخاب شد.',[['حقوقی','!skp']])};
+CBACT.selB=function(el){
+  var id=typeof el==='string'?el:el.getAttribute('data-l');
+  var D=wd('buy').data,x=findB(id);
+  if(!x||x.id!==id||!E30.flowsAPI.buyPass(x,D)){toast('این آگهی با سقف بودجه یا الزام‌های قطعی شما منطبق نیست؛ ابتدا محدودیت‌ها را اصلاح کنید.');return}D.blist=x.id;save();if(CURRENT==='buy')renderCurrent();botC('✓ انتخاب شد.',[['حقوقی','!skp']])};
 CBACT.detB=function(el){
   var x=findB(el.getAttribute('data-l'));
   if(!spend('detail','buy','جزئیات '+x.t))return;
@@ -16447,7 +16454,7 @@ E30.disc=(function(){
     floor_preference:{l:'طبقات قابل قبول',kind:'enum'},
     prefRules:{l:'سطح الزام ویژگی‌ها',kind:'prefs'}
   };
-  var SLOT_LABEL={};Object.keys(FL).forEach(function(k){SLOT_LABEL[k]=FL[k].l});
+  var SLOT_LABEL={landlord:'نقش شما'};Object.keys(FL).forEach(function(k){SLOT_LABEL[k]=FL[k].l});
 
   /* ── extraction: pull EVERY recognizable fact from a free-form message (§4.2) ── */
   function stripFin(t){return String(t).replace(/حدوداً|حدود|تقریباً|تقریبا|حداکثر|حداقل|در نظر گرفتی|می‌خوام|میخوام|بگیرم|بدم|هست|است|داره|دارم/g,' ')}
@@ -16501,7 +16508,7 @@ E30.disc=(function(){
     }
     return null;
   }
-  function finScan(raw){
+  function finScan(raw,strict){
     var out={},t=normHalf(normFa(String(raw||'').replace(/([0-9۰-۹٠-٩])[,٬](?=[0-9۰-۹٠-٩]{3}(?:[^0-9۰-۹٠-٩]|$))/g,'$1').replace(/[،,؛]/g,' ; ')));
     var tokens=[],rx=/\d+(?:\.\d+)?|[\u0600-\u06ff]+|[^\s]/g,m;
     while((m=rx.exec(t)))tokens.push({v:m[0],at:m.index,end:rx.lastIndex});
@@ -16531,7 +16538,7 @@ E30.disc=(function(){
          left unknown rather than borrowed from the neighbouring clause. */
       if(isD===isR){i=j-1;continue}
       var value=/^(?:0+|صفر)(?:\s*(?:تومان|تومن|ریال))?$/.test(span)?[0,0]:segMoney(span);
-      if(value){var key=isD?'dep':'rent';if(!out[key])out[key]=value}
+      if(value){var key=isD?'dep':'rent';if(strict&&out[key])return null;if(!out[key])out[key]=value}
       i=j-1;
     }
     return out;
@@ -16737,6 +16744,7 @@ E30.disc=(function(){
       if(it.cond&&!it.cond())continue;
       var f=fMeta(it.id);
       if(f&&(f.status==='confirmed'||f.status==='unknown'))continue;
+      if(it.id==='prefs'&&getF('prefRules')&&Object.keys(getF('prefRules')).length)continue;
       var score=it.w+((f&&f.status==='inferred')?2:0);
       if(wf==='sell'){
         if(p==='urgent_seller'&&it.id==='min_price')score+=10;
@@ -16773,7 +16781,7 @@ E30.disc=(function(){
       why:'هر دو عدد را جدا ثبت می‌کنم تا پیشنهادها دقیق باشد — هیچ عددی را حدس نمی‌زنم.'},
     buy_budget:{q:['بازهٔ بودجهٔ خریدتان حدوداً چقدر است؟','تا چه مبلغی برای خرید می‌روید؟ (بازه کافی است)'],
       why:''},
-    budget_scope:{q:['این بودجه «سقف خودِ ملک» است یا «کل هزینهٔ معامله» (با ماهی قانونی، انتقال و انشعابات)؟',
+    budget_scope:{q:['این بودجه «سقف خودِ ملک» است یا «کل هزینهٔ معامله» (با هزینه‌های قانونی، انتقال و انشعابات)؟',
                      'عددی که گفتید فقط خرید ملک را پوشش می‌دهد یا هزینه‌های جانبی معامله را هم؟'],
       why:'طبق تجربه، هزینه‌های جانبی معامله جدی است — اگر سقف را اشتباه بگیریم، گزینه‌های واقعاً در دسترستان جا می‌مانند.'},
     household:{q:['خانه برای چه کسانی است؟ (تنهایی، دو نفره، خانواده، هم‌خانه…)'],
@@ -16817,7 +16825,7 @@ E30.disc=(function(){
       why:''},
     ownership:{q:['وضعیت مالکیت چطور است؟ (شخصی، ارثی، مشاعی…)'],
       why:'روی مسیر فروش و قیمت‌گذاری اثر دارد.'},
-    docs:{q:['سند تک‌برگ است یا مدیرتُبُع/ورثه‌ای؟'],
+    docs:{q:['وضعیت سند ملک چیست؟ (تک‌برگ، ورثه‌ای یا در رهن)'],
       why:'زمان انتقال و مذاکره را تعیین می‌کند.'},
     sale_motivation:{q:['انگیزهٔ فروش چیست؟ (مهاجرت، تعویض، نقد شدن…)'],
       why:'استراتژی قیمت از انگیزه در می‌آید.'},
@@ -16943,6 +16951,14 @@ E30.disc=(function(){
       return Object.keys(v||{}).map(function(k){return ({parking:'پارکینگ',elevator:'آسانسور',balcony:'بالکن',quiet:'سکوت',metro:'مترو',storage:'انباری'})[k]+': '+marks[v[k]]}).join('؛ ');
     }
     if(id==='floor_preference')return 'طبقات '+fa(v.min,0)+' تا '+fa(v.max,0)+(v.level==='required'?' (الزامی)':' (ترجیحی)');
+    var labels={
+      landlord:{yes:'موجر'},listing_intent:{res:'اجارهٔ مسکونی',stay:'اقامت کوتاه‌مدت',price:'مشاورهٔ قیمت'},
+      ownership:{single:'مالکیت شخصی',joint:'مشاع',inherited:'ارثی',mort:'در رهن'},
+      sale_urgency:{maxvalue:'حداکثر قیمت',fast:'فروش فوری'},budget_scope:{property:'فقط قیمت ملک',total:'کل هزینهٔ معامله'},
+      life_stage:{first_home:'اولین خرید',first_rent:'اولین اجاره',newly_married:'تازه‌ازدواج‌کرده'},
+      work_weight:{work:'محل کار',uni:'دانشگاه',both:'هر دو'},children:{yes:'دارد',no:'ندارد'}
+    };
+    if(labels[id]&&typeof labels[id][v]==='string')return labels[id][v];
     var names={invest_asset:{residential:'آپارتمان مسکونی',land:'زمین',commercial:'تجاری',development:'پروژهٔ ساخت'},invest_financing:{cash:'شخصی',mixed:'بخشی وام',unknown:'هنوز مشخص نیست'},invest_management:{self:'مدیریت شخصی',delegate:'مدیر یا مشاور',none:'زمان ندارم'},invest_exit:{sell:'فروش',hold:'نگهداری بلندمدت',unknown:'هنوز مشخص نیست'}};
     if(names[id])return names[id][v]||String(v);
     if(id==='rental_rules'||id==='stay_rules')return v.length?v.join('، '):'ندارد';
@@ -17036,17 +17052,20 @@ E30.disc=(function(){
     ceSend(names[value]);
   };
   CBACT.e30PersonaSkip=function(){if(COL.active)ceSend('رد')};
-  CBACT.e30UseKnown=function(){
+  CBACT.e30UseKnown=function(el,pick){
     if(!COL.active)return;
-    usrC('با اطلاعات فعلی ادامه بده');
+    if(!pick&&COL.confirming&&COL.confirming.type==='final'){
+      botC('برای تأیید شرایط، «درسته» را انتخاب و ارسال کنید. برای تغییر، روی «اصلاح» در خلاصه بزنید.',null);return;
+    }
+    usrC(pick?'انتخاب آگهی '+pick.t:'با اطلاعات فعلی ادامه بده');
     /* Explicit opt-out: do not recreate the same optional questionnaire in the
        deterministic hand-off after the user has asked for recommendations. */
     COL.skipOptionalToHoods=true;
     missing(COL.wf).forEach(function(item){
       if(getF(item.id)==null)markUnknown(item.id);
     });
-    COL.expecting=null;saveCollector();
-    complete();
+    COL.expecting=null;COL.budgetPair=false;saveCollector();
+    complete(pick);
   };
 
   function scenarioCard(wf){
@@ -17139,8 +17158,12 @@ E30.disc=(function(){
     /* explicit skip is ALWAYS allowed — financials included; the deterministic step
        will still offer «بدون سقف» later, so nothing is silently defaulted (§2.1).
        «رد» must be standalone — it is a substring of «میلیارد». */
+    if(id==='prefs'&&Object.keys(PREF_NAMES).some(function(key){return PREF_NAMES[key].test(nt)})){
+      extractPrefs(nt,'answer');return {ok:true};
+    }
     if(/مهم نیست|فرقی نداره|فرقی ندارد|بی ?خیال|نمی ?دانم|نمی ?دونم|فعلاً نه|فعلا نه|(^|\s)رد(\s|$|[.,!؟])/.test(nt)&&!/بدون سقف|نامحدود/.test(nt)){
       if(id==='prop_age')markUnknown('prop_age_range');
+      if(id==='prefs')markUnknown('prefRules');
       markUnknown(id);return {ok:true,skip:true};
     }
     switch(id){
@@ -17151,6 +17174,8 @@ E30.disc=(function(){
       }
       case 'property_floor':{
         var raw=nt.replace(/طبقه|ملک|است|هست/g,' ').trim(),floor=/همکف/.test(raw)?0:/^-?\d+$/.test(raw)?Number(raw):null;
+        var ordinals=['همکف','اول','دوم','سوم','چهارم','پنجم','ششم','هفتم','هشتم','نهم','دهم','یازدهم','دوازدهم','سیزدهم','چهاردهم','پانزدهم','شانزدهم','هفدهم','هجدهم','نوزدهم','بیستم'];
+        if(floor===null&&ordinals.indexOf(raw)>=0)floor=ordinals.indexOf(raw);
         if(floor===null){var count=parseCountFA(raw);floor=count&&count.ok?count.value:null}
         if(!Number.isInteger(floor)||floor< -10||floor>200)return {ok:false};setF(id,floor,{src:'answer'});return {ok:true};
       }
@@ -17287,7 +17312,11 @@ E30.disc=(function(){
       case 'ownership':{
         if(/ارث/.test(nt)){setF('ownership','inherited',{src:'answer'});return {ok:true}}
         if(/مشاع|شریک|مشترک/.test(nt)){setF('ownership','joint',{src:'answer'});return {ok:true}}
-        if(/شخصی|تک ?برگ|سند دارم/.test(nt)){setF('ownership','single',{src:'answer'});setF('docs','سند تک‌برگ',{src:'answer'});return {ok:true}}
+        if(/شخصی|تک *مالک|تنها مالک|یک مالک|شش *دانگ/.test(nt)&&!/نیست|ندارم/.test(nt)){
+          setF('ownership','single',{src:'answer'});
+          if(/تک *برگ/.test(nt))setF('docs','سند تک‌برگ',{src:'answer'});
+          return {ok:true};
+        }
         return {ok:false};
       }
       case 'docs':{
@@ -17309,8 +17338,7 @@ E30.disc=(function(){
         return {ok:false};
       }
       case 'prefs':{
-        if(extractPrefs(nt,'answer'))return {ok:true};
-        if(/مهم نیست|هیچی|ندارم|نه/.test(nt)){markUnknown('prefs');return {ok:true,skip:true}}
+        if(/^(هیچی|ندارم|نه)$/.test(nt.trim())){markUnknown('prefRules');markUnknown('prefs');return {ok:true,skip:true}}
         return {ok:false};
       }
       case 'listing_intent':{
@@ -17365,7 +17393,7 @@ E30.disc=(function(){
     /* explicit fix mode */
     if(COL.fix){
       var id=COL.fix;COL.fix=null;
-      if(/پاک کن|حذف/.test(nt)){markUnknown(id);profileCard();saveCollector();askNext();return true}
+      if(/پاک کن|حذف/.test(nt)){if(id==='prefs')markUnknown('prefRules');markUnknown(id);profileCard();saveCollector();askNext();return true}
       var r=answer(id,t);
       if(r.ok){
         botC('اصلاح شد ✓',null);
@@ -17421,7 +17449,7 @@ E30.disc=(function(){
     }
     /* 1) multi-slot extraction — catch everything given */
     /* A persona choice does not assert household composition or children. */
-    var targeted=['persona','price_per_m2','property_floor','invest_asset','invest_financing','invest_income','invest_management','invest_exit','rental_rules','stay_rules'].indexOf(COL.expecting)>=0;
+    var targeted=['prefs','ownership','persona','price_per_m2','property_floor','invest_asset','invest_financing','invest_income','invest_management','invest_exit','rental_rules','stay_rules'].indexOf(COL.expecting)>=0;
     var found=targeted?0:extract(t,'turn');
     /* 2) answer for the currently expected slot */
     var exp=COL.expecting,res=null;
@@ -17489,7 +17517,7 @@ E30.disc=(function(){
   }
 
   /* ── completion: profile card → explicit confirm → hand-off (§4.7) ── */
-  function complete(){
+  function complete(pick){
     var wf=COL.wf;
     /* a pending inference-clarification resolves BEFORE the final card (§4.4) */
     var cl=needClarify();
@@ -17502,14 +17530,22 @@ E30.disc=(function(){
     }
     if(financialPending()&&!COL.skipOptionalToHoods){promptFinancial();return}
     if(hardContradiction()){promptContradiction();return}
-    profileCard();
-    botC('اگر همه‌چیز درست است بنویسید <b>«درسته»</b> — یا هر موردی را اصلاح کنید.',null);
     COL.confirming={type:'final'};
+    if(pick)COL.confirming.listing=pick.id;
+    profileCard();
+    botC((pick?'آگهی انتخابی شما: <b>'+esc(pick.t)+'</b><br>':'')+
+      'اگر همه‌چیز درست است بنویسید <b>«درسته»</b> — یا هر موردی را اصلاح کنید.',null);
     saveCollector();
   }
   function profileCard(){
     var c=ctx().fields,keys=[],k;
     for(k in c){if(c[k]&&c[k].status!=='unknown'&&c[k].v!==null)keys.push(k)}
+    if(COL.wf==='sell'||COL.wf==='landlord'){
+      keys=keys.filter(function(id){
+        if(id==='m2'&&getF('prop_area')!=null||id==='rooms'&&getF('prop_rooms')!=null)return false;
+        return !(id==='prop_age_range'&&getF('prop_age')!=null);
+      });
+    }
     if(!keys.length)return;
     var h='<div class="e30-profcard"><b>آن‌چه تا الان از شرایطتان فهمیدم</b>';
     keys.forEach(function(id){
@@ -17642,7 +17678,7 @@ E30.disc=(function(){
         return true;
       }
       if(wf==='sell'){
-        ceStart('sell');
+        ceStart('sell',true);
         var D3=wd('sell').data;
         ['prop_area','prop_rooms','prop_age','sale_urgency'].forEach(function(id){var v3=getF(id);if(v3!=null)D3[id]=v3});
         var hp=getF('hood');if(hp)D3.hood=hp;
@@ -17673,7 +17709,7 @@ E30.disc=(function(){
         return true;
       }
       if(wf==='landlord'){
-        ceStart('lndl');
+        ceStart('lndl',true);
         var D5=wd('lndl').data;
         var kind=getF('listing_intent');if(kind==='stay'||kind==='price'||kind==='res')D5.ltype=kind;
         var lhood=getF('hood');if(lhood)D5.hood=lhood;
@@ -17703,7 +17739,13 @@ E30.disc=(function(){
         COL.finConfirmed=true;['budget_dep','budget_rent'].forEach(function(id){var f=fMeta(id);if(f&&getF(id)!=null)f.requiresConfirmation=false});persist();saveCollector();
       }
       if(hardContradiction()){promptContradiction();return true}
-      handoff();return true;
+      var picked=COL.confirming.listing,flow=COL.wf;
+      handoff();
+      // Selection still goes through the final search filters, after explicit confirmation.
+      if(picked&&CE.f===flow&&SCRIPTS[flow][CE.i].id==='list'){
+        CBACT[flow==='buy'?'selB':'selL'](picked);
+      }
+      return true;
     }
     COL.confirming=null;saveCollector();
     return false;
@@ -17753,7 +17795,7 @@ E30.disc=(function(){
     preference:preference,canPreference:canPreference,collector:function(){return COL},searchIdentity:searchIdentity,
     resumePrompt:resumePrompt,
     profileCard:profileCard,missing:missing,show:show,markUnknown:markUnknown,SLOT_LABEL:SLOT_LABEL,
-    extract:extract,answer:answer};
+    extract:extract,answer:answer,scanAmounts:finScan};
   E30._dbg={normHalf:normHalf,segMoney:segMoney,finScan:finScan}; /* unit-debug surface */
   return E30.discAPI;
 })();
@@ -17944,8 +17986,8 @@ E30.flows=(function(){
     {id:'s_role',q:'به چه عنوانی ملک را می‌فروشید؟',chips:function(){return [['مالک شخصی','owner'],['نمایندهٔ مالک','agent'],['سازنده','developer'],['وارث','heir']]},
      set:function(D,v){D.sellerRole=v;return null}},
     {id:'s_own',q:'وضعیت مالکیت ملک را دقیق بگویید:',
-     chips:function(){return [['سند شخصی دارد','single'],['ارثی است','inherited'],['مشاعی (شرکا دارد)','joint'],['مدیرتبع/رهن','mort']]},
-     set:function(D,v){D.ownership=v;if(v==='inherited')D.docs='ورثه‌ای';if(v==='mort')D.docs='رهن/مادهٔ ۱۰۰';if(v==='single')D.docs='سند تک‌برگ';return null}},
+     chips:function(){return [['مالکیت شخصی','single'],['ارثی است','inherited'],['مشاعی (شرکا دارد)','joint'],['مدیرتبع/رهن','mort']]},
+     set:function(D,v){D.ownership=v;if(v==='inherited')D.docs='ورثه‌ای';if(v==='mort')D.docs='رهن/مادهٔ ۱۰۰';return null}},
     {id:'s_docs',pre:function(D){return D.ownership==='inherited'||D.ownership==='joint'},
      q:function(D){return D.ownership==='inherited'?'انحصار وراثت صادر شده است؟':'توافق همهٔ شرکا را برای فروش دارید؟'},
      chips:function(){return [['بله','yes'],['خیر','no'],['نمی‌دانم','unknown']]},
@@ -18002,7 +18044,7 @@ E30.flows=(function(){
     {id:'s_inq',q:function(D){var amount=offerAt(D,0.96);return 'شبیه‌سازی ورود پیشنهاد خریدار: <b>'+rial(amount)+'</b> (۴٪ زیر قیمت اعلامی). '+(!offerMeetsFloor(D,amount)?'<b>این پیشنهاد زیر کف قیمت تعیین‌شدهٔ شماست و قابل پذیرش مستقیم نیست.</b> ':'')+'با این پیشنهاد چه می‌کنید؟'},
      chips:function(D){var c=[['رد پیشنهاد','!no'],['مذاکره','!neg']];if(offerMeetsFloor(D,offerAt(D,0.96)))c.push(['قبول پیشنهاد','!yes']);return c},
      acts:{
-       no:function(D){botC('پیشنهاد زیر کف شما رد شد — آگهی سر جای خودش می‌ماند.',null);ceJump('s_done')},
+       no:function(D){botC((offerMeetsFloor(D,offerAt(D,0.96))?'پیشنهاد خریدار رد شد.':'پیشنهاد زیر کف شما رد شد.')+' آگهی در وضعیت آمادهٔ انتشار باقی می‌ماند.',null);ceJump('s_done')},
        neg:function(D){var c=offerAt(D,0.97);if(!offerMeetsFloor(D,c)){c=Number(D.minprice);botC('پیشنهاد متقابل روی کف مجاز شما — '+rial(c)+' — ثبت شد. پذیرش طرف مقابل صرفاً در این شبیه‌سازی فرض می‌شود.',null)}else botC('پیشنهاد متقابل '+rial(c)+' (تقریباً ۳٪ زیر قیمت) ثبت شد. پذیرش طرف مقابل صرفاً در این شبیه‌سازی فرض می‌شود.',null);D.deal=c;ceJump('s_ctr')},
        yes:function(D){var c=offerAt(D,0.96);if(!offerMeetsFloor(D,c)){botC('این مبلغ زیر کف قیمت شماست؛ توافق ثبت نشد. لطفاً رد یا مذاکره را انتخاب کنید.',null);return}D.deal=c;botC('با پیشنهاد خریدار — '+rial(c)+' — در شبیه‌سازی توافق اولیه شد ✓',null);ceJump('s_ctr')}
      }},
@@ -18170,11 +18212,23 @@ E30.flows=(function(){
      acts:{save:function(D){addReq('landlord','مشاورهٔ قیمت','بررسی قیمت نمونهٔ '+findH(D.hood).n,'مشاوره انجام شد','هیچ آگهی‌ای ثبت یا منتشر نشده است');D.adviceSaved=true;save();botC('✓ فقط نتیجهٔ مشاورهٔ نمونه ذخیره شد؛ آگهی‌ای ثبت نشد.',null);ceEnd()},end:function(D){D.adviceSaved=false;CE.f=null;save();if(typeof renderChatMeta==='function')renderChatMeta();botC('مشاورهٔ قیمت بدون ثبت آگهی یا درخواست جدید به پایان رسید.',[['منوی اصلی','!menu']])}}},
     {id:'l_price',pre:function(D){return D.ltype==='res'},q:function(D){
        var h=D.hood?findH(D.hood):HOODS[0];
-       return 'بازهٔ رایج '+esc(h.n)+' (نمونهٔ سامانه): ودیعه '+rial(h.avgDep)+' با اجارهٔ '+rial(h.avgRent)+'. چه ترکیبی مدنظرتان است؟'},
+       return 'بازهٔ رایج '+esc(h.n)+' (نمونهٔ سامانه): ودیعه '+rial(h.avgDep)+' با اجارهٔ '+rial(h.avgRent)+'. ودیعه و اجاره را با هم بنویسید (مثلاً «۱ میلیارد ودیعه و ۲۰ میلیون اجاره») یا اول فقط ودیعه را وارد کنید.'},
      kind:'num',
-     set:function(D,v){var m=parseMoneyFA(v);if(!m||!m.ok)return 'ERR';D.ask_dep=m.value;return null},
+     set:function(D,v){
+       if(/[-−]|منفی/.test(v))return 'ERR';
+       var pair=E30.discAPI.scanAmounts(v,true);
+       if(!pair)return 'ERR';
+       if(pair.rent||/اجاره|کرایه|ماهی|ماهانه/.test(v)){
+         if(!pair.rent)return 'ERR';
+         if(!pair.dep||pair.dep[0]!==pair.dep[1]||pair.rent[0]!==pair.rent[1]||!(pair.dep[0]>0&&pair.rent[0]>=0))return 'ERR';
+         D.ask_dep=pair.dep[0];D.ask_rent=pair.rent[0];D.zeroRent=D.ask_rent===0;D.quotedTogether=true;
+         return null;
+       }
+       var m=parseMoneyFA(v);if(!m||!m.ok||!(m.value>0))return 'ERR';
+       D.ask_dep=m.value;D.quotedTogether=false;return null;
+     },
      err:'ودیعهٔ درخواستی را به تومان بنویسید.'},
-    {id:'l_rent',pre:function(D){return D.ltype==='res'},kind:'num',q:'اجارهٔ ماهانهٔ درخواستی؟ (تومان — یا «صفر» برای رهن کامل)',
+    {id:'l_rent',pre:function(D){return D.ltype==='res'&&!D.quotedTogether},kind:'num',q:'اجارهٔ ماهانهٔ درخواستی؟ (تومان — یا «صفر» برای رهن کامل)',
      set:function(D,v){if(/^(?:صفر|0|۰)$|بدون اجاره/.test(String(v).trim())){D.ask_rent=0;D.zeroRent=true;return null}var m=parseMoneyFA(v);if(!m||!m.ok)return 'ERR';D.ask_rent=m.value;D.zeroRent=false;return null},
      err:'اجاره را به تومان بنویسید.'},
     {id:'l_rules',pre:function(D){return D.ltype==='res'},q:'شرط‌های اجاره؟ (چند مورد را با ویرگول بنویسید — یا «ندارد»)',kind:'text',
@@ -19434,6 +19488,13 @@ E30.guide=(function(){
     if(r.id==='rent-budget'){r.prompt='می‌خواهم سقف ودیعه و اجاره ماهانه را مشخص کنم.';r.aliases=[];r.action='preference:budget_pair'}
     if(r.id==='rent-specs'){r.prompt='می‌خواهم متراژ و تعداد خواب را مشخص کنم.';r.aliases=[];r.action='preference:m2'}
   });
+  // Answers use the same editable composer and validation as typed replies.
+  add({id:'confirm-current',title:'تأیید',prompt:'درسته',action:'confirm-current'});
+  var hoodChoices=(typeof HOODS==='undefined'?[]:HOODS).map(function(h){
+    var id='hood-'+h.id.replace(/\d/g,function(n){return 'abcdefghij'[Number(n)]});
+    add({id:id,title:h.n,prompt:'محلهٔ '+h.n,action:'choose-hood',slots:['hood']});
+    return id;
+  });
   var BY_ID={},BY_PROMPT={};
   function norm(s){return String(s||'').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[\u200c\u200f]/g,' ').replace(/\s+/g,' ').replace(/[.!؟?]+$/g,'').trim().toLowerCase()}
   REGISTRY.forEach(function(r){
@@ -19451,8 +19512,8 @@ E30.guide=(function(){
     sell:['valuation','contracts','map'],
     invest:['neighborhood','map','valuation'],
     landlord:['contracts','services','map'],
-    neighborhood:['compare','map','rent'],
-    compare:['sample','map','rent'],
+    neighborhood:['rent','buy','map'],
+    compare:['rent','buy','map'],
     map:['compare','sample','rent'],
     valuation:['sell','neighborhood','contracts'],
     contracts:['contract-start','termination','library'],
@@ -19513,6 +19574,11 @@ E30.guide=(function(){
       var payment=E30.pay&&E30.pay.session();
       return !!explicit||!!state().suspended&&!(payment&&/^(processing|paid|executing)$/.test(payment.state));
     }
+    if(r.action==='confirm-current'||r.action==='choose-hood'){
+      var col=E30.discAPI.collector();
+      return col.active&&(r.action==='choose-hood'?col.expecting==='hood':
+        !!col.confirming&&['financial','final'].indexOf(col.confirming.type)>=0);
+    }
     if(r.action==='skip')return !!(E30.discAPI&&E30.discAPI.collector().expecting);
     if(r.action==='pause')return !!(CE.f&&CE.f!=='gate'&&!state().suspended);
     if(r.action==='start-service')return !!(E30.discAPI&&E30.discAPI.active());
@@ -19550,15 +19616,19 @@ E30.guide=(function(){
   function suggestions(){
     var col=E30.discAPI.collector(),ids=[],seen={};
     if(col.active){
-      if(col.expecting==='persona')ids=['persona-student','persona-couple','persona-young','persona-family','skip-preference','sample'];
+      if(col.confirming&&col.confirming.type==='final')ids=['confirm-current'];
+      else if(col.expecting==='hood')ids=hoodChoices.concat(['skip-preference',col.wf==='rent'||col.wf==='buy'?'sample':'start-service']);
+      else if(col.expecting==='persona')ids=['persona-student','persona-couple','persona-young','persona-family','skip-preference','sample'];
       else if(col.expecting)ids=['skip-preference',col.wf==='rent'||col.wf==='buy'?'sample':'start-service'];
       else{
         E30.discAPI.missing(col.wf).forEach(function(f){
           var id=f.id==='budget_dep'||f.id==='budget_rent'?'rent-budget':preferenceId(f.id);
           if(BY_ID[id]&&!seen[id]){ids.push(id);seen[id]=true}
         });
-        ids=ids.slice(0,4).concat(col.wf==='rent'||col.wf==='buy'?['sample','start-service']:['start-service']);
+        // Keep the first four priorities, but always expose the location entry.
+        ids=ids.slice(0,ids.indexOf('need-hood')===4?5:4).concat(col.wf==='rent'||col.wf==='buy'?['sample','start-service']:['start-service']);
       }
+      if(col.confirming&&col.confirming.type==='financial')ids.unshift('confirm-current');
       if(['compare','neighborhood','rent-area'].indexOf(state().node)>=0&&typeof HOODS!=='undefined'&&HOODS.some(function(h){return h.ll}))ids=ids.concat(['map']);
     }else{
       var node=effectiveNode();ids=GROUPS[node]||GROUPS.home;
@@ -19592,23 +19662,27 @@ E30.guide=(function(){
       '</div><p class="note">اطلاعات از همین مرورگر خوانده شده است؛ هیچ داده‌ای ساخته نشده.</p>',null);
   }
   function compare(text){
+    if(CE.f==='gate'){CE.f=null;CE.i=0;CE.li=0;CE.hist=[]}
     var list=(typeof HOODS!=='undefined'&&Array.isArray(HOODS))?HOODS:[],t=norm(text);
-    var header='<b>مقایسهٔ نمایشی محله‌ها</b><p class="note">فقط دادهٔ داخلی و ساختگی Mahalino، نه تحلیل زندهٔ بازار. قیمت خرید نمونه به‌ازای هر متر مربع، با واحد تومان؛ دادهٔ دسترسی و زمان سفر تأیید نشده است.</p>';
+    var header='<b>مقایسهٔ نمایشی محله‌ها</b><p class="note">فقط دادهٔ داخلی و ساختگی Mahalino، نه تحلیل زندهٔ بازار. قیمت خرید هر متر، ودیعه و اجارهٔ ماهانه به تومان هستند. فاصلهٔ تقریبی مترو از داده‌های ذخیره‌شدهٔ نقشه است. زمان سفر مشخص نیست.</p>';
     /* Coordinates alone do not establish adjacency, commuting or transit access.
        Never substitute arbitrary neighborhoods for an unsupported area query. */
     if(/اطراف|نزدیک|سمت/.test(t)){
       botC(header+'<p class="e31-geo-unavailable">دادهٔ تأییدشده‌ای برای تعیین محله‌های نزدیک محدودهٔ درخواستی ندارم. محله‌ای را به‌عنوان همجوار پیشنهاد نمی‌کنم. برای مقایسهٔ عمومی قیمت، نام محله‌های موجود را مشخص کنید یا «قیمت نمونهٔ محله‌های موجود رو مقایسه کن» را بفرستید.</p>',null);return;
     }
     var tokens=' '+norm(t.replace(/[،,؛:()«»]/g,' '))+' ';
-    var named=list.filter(function(h){return tokens.indexOf(' '+norm(h.n||'')+' ')>=0}),picks=named.length?named:list.slice(0,3);
+    var named=list.filter(function(h){return tokens.indexOf(' '+norm(h.n||'')+' ')>=0}),picks=named.length?named:list;
     if(picks.length<2){botC(header+'<p>برای مقایسه حداقل دو محلهٔ دارای داده لازم است؛ محلهٔ دوم را مشخص کنید.</p>',null);return}
     var prices=picks.map(function(h){return Number(h.buyBase)||0}),max=Math.max.apply(null,[0].concat(prices));
     var rows=picks.map(function(h){
       var value=Number(h.buyBase),valid=isFinite(value)&&value>0;
       var price=valid&&typeof rial==='function'?rial(value):'دادهٔ قابل نمایش موجود نیست';
+      var places=typeof OSM!=='undefined'&&OSM[h.id],metro=places&&places.cats&&places.cats.metro;
+      var distance=metro&&Number.isFinite(metro.km)?fa(Math.round(metro.km*1000),0)+' متر':'داده در دسترس نیست';
       return '<div class="e31-price-row" data-hood="'+qesc(h.n||'')+'"><span class="e31-price-label">'+esc(h.n||'محلهٔ نمونه')+'</span>'+
         '<span class="e31-price-track" aria-hidden="true"><span style="width:'+(valid&&max?Math.round(value/max*100):0)+'%"></span></span>'+
-        '<b class="e31-price-value">'+esc(price)+'</b></div>';
+        '<b class="e31-price-value">'+esc(price)+'</b>'+
+        '<small class="e34-hood-info">ودیعهٔ نمونه '+esc(rial(h.avgDep))+' • اجارهٔ ماهانه '+esc(rial(h.avgRent))+' • فاصله تا مترو '+esc(distance)+'</small></div>';
     }).join('');
     botC(header+(rows?'<div class="e31-price-chart" role="group" aria-label="مقایسهٔ قیمت نمونهٔ خرید هر متر مربع">'+rows+'</div>':'<p>دادهٔ نمونهٔ محله در دسترس نیست.</p>'),null);
   }
@@ -19710,8 +19784,8 @@ E30.guide=(function(){
     }
     return E30.discAPI.answer(id,value).ok;
   }
-  function sample(explicitFlow){
-    var col=S.ctx30Collectors&&S.ctx30Collectors[S.ctx30ActiveKey];
+  function sampleMatches(explicitFlow){
+    var col=E30.discAPI.collector();
     var flow=explicitFlow||((col&&col.active?col.wf==='buy':CE.f==='buy')?'buy':'rent'),f=E30.discAPI.getF;
     var dep=f('budget_dep'),rent=f('budget_rent'),budget=f('buy_budget'),age=f('prop_age');
     var rules=f('prefRules')||{},floor=f('floor_preference');
@@ -19728,11 +19802,17 @@ E30.guide=(function(){
     if(floor&&floor.level==='required'){D.P.requiredFloor=floor;D.PR.requiredFloor=floor}
     var all=flow==='buy'?BLIST:RLIST;
     var matches=all.filter(function(x){return flow==='buy'?E30.flowsAPI.buyPass(x,D):E30.flowsAPI.rentPass(x,D)});
+    return {flow:flow,matches:matches};
+  }
+  function sample(explicitFlow){
+    var result=sampleMatches(explicitFlow),matches=result.matches,flow=result.flow;
+    var owner=criteriaOwner(flow,'sample',true);
     var cards=matches.slice(0,3).map(function(x){
       var h=flow==='buy'?chatBCard(x,false):chatListCard(x,false);
-      /* Preview keeps details and save controls. Choosing a service is separate
-         from these result cards; legacy selection expects an active flow. */
-      return h.replace(/<button\b[^>]*data-cba="sel[LB]"[^>]*>[\s\S]*?<\/button>/g,'');
+      // Never invoke legacy list controls from a discovery preview.
+      return h.replace(/<button\b[^>]*data-cba="sel[LB]"[^>]*>[\s\S]*?<\/button>/g,function(){
+        return owner?'<button type="button" class="btn btn-xs btn-primary" data-cba="e34Pick" data-owner="'+qesc(owner)+'" data-flow="'+flow+'" data-l="'+qesc(x.id)+'">انتخاب</button>':'';
+      });
     }).join('');
     botC('<b>آگهی‌های منطبق با اطلاعات فعلی: '+fa(matches.length,0)+'</b><p class="note">دادهٔ ساختگی نمونه، نه آگهی زنده. ترجیحات اعلام‌نشده فیلتر نمی‌شوند.'+
       (matches.length>3?' سه نمونهٔ نخست نمایش داده می‌شود.':'')+'</p>'+
@@ -19884,6 +19964,7 @@ E30.guide=(function(){
       return true;
     }
     if(!r||!can(r,true))return false;
+    if(r.action==='choose-hood'||r.action==='confirm-current')return E30.discAPI.route(String(t));
     return beginService(r,String(t));
   }
   function beginService(r,text){
@@ -19971,6 +20052,20 @@ E30.guide=(function(){
       CE.f=m;CE.i=Math.max(0,Math.min(SCRIPTS[m].length-1,w.step-1));CE.li=0;CE.hist=[];ceStep();return true;
     }
     ACT.wfOpen=ACT.resume=resumeWork;
+    CBACT.e34Pick=function(el){
+      var flow=el.dataset.flow,api=E30.discAPI,owner=el.dataset.owner;
+      if(!el.isConnected||!owner||criteriaOwner(flow,'sample',false)!==owner||
+         (!api.active()&&CE.f&&CE.f!=='gate')){
+        toast('این جست‌وجو دیگر فعال نیست.');return;
+      }
+      var item=sampleMatches(flow).matches.find(function(x){return x.id===el.dataset.l});
+      if(!item){toast('این آگهی دیگر با شرایط فعلی منطبق نیست.');return}
+      if(!api.active()){
+        if(CE.f==='gate'){CE.f=null;CE.i=0;CE.li=0;CE.hist=[]}
+        wfNew(flow);api.start(flow,true);
+      }
+      CBACT.e30UseKnown(null,item);
+    };
     CBACT.e33EditCriteria=function(el){
       var flow=el.getAttribute('data-flow'),source=el.getAttribute('data-source'),owner=el.getAttribute('data-owner');
       if(!owner||criteriaOwner(flow,source,false)!==owner){toast('این جست‌وجو دیگر فعال نیست.');return}
@@ -20233,7 +20328,6 @@ E30.autoRun=function(){
        whose steps do not use the generic st.money parser. */
     try{done=st.set?moneyCanonical(function(){return st.set(wd(CE.f).data,val)}):null}catch(e){if(typeof MahalinoDiagnostics!=='undefined')MahalinoDiagnostics.record('v32-shell.js:83',e,'caught');break}
     if(done==='ERR')break;
-    botC('✓ همین را از حرف‌های قبلی‌تان داشتم — دوباره نمی‌پرسم.');
     CE.i++;CE.li=0;save();
   }
   try{E30.flowsAPI.syncStage()}catch(e){if(typeof MahalinoDiagnostics!=='undefined')MahalinoDiagnostics.record('v32-shell.js:88',e,'caught');}
@@ -20309,7 +20403,14 @@ E30.init=function(){
       if(E28.ctrDone!==D.code){
         E28.ctrDone=D.code;
         var term=E28.terminationButton(kind,D);
-        botC('قرارداد داخلی <b dir="ltr">'+esc(D.code)+'</b> ثبت شد. این ثبت رسمی نیست.'+(term?'<div class="racts">'+term+'</div>':''),null);
+        var step=CE.f&&SCRIPTS[CE.f]&&SCRIPTS[CE.f][CE.i],next=null;
+        if(kind==='buy'&&step&&D.ctr&&D.ctr.finalized){
+          if(CE.f==='buy'&&step.id==='buy_ctr'&&wd('buy').data===D)
+            next=[['ادامه پس از ثبت قرارداد','!continue']];
+          if(CE.f==='sell'&&step.id==='s_ctr'&&D.ctr.draftCode&&wd('sell').data.sellerContractDraft===D.ctr.draftCode)
+            next=[['بررسی وضعیت قرارداد','!status']];
+        }
+        botC('قرارداد داخلی <b dir="ltr">'+esc(D.code)+'</b> ثبت شد. این ثبت رسمی نیست.'+(term?'<div class="racts">'+term+'</div>':''),next);
       }
       return done;
     };

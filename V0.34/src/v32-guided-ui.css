@@ -68,6 +68,7 @@ body.authed.widemain .ch-main{width:100%;max-width:1280px;min-width:0;margin-inl
 .ch-main .msg.bot>.bub{width:100%;min-width:0;box-sizing:border-box}
 .e31-price-chart{display:grid;gap:16px;margin-block:20px;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
 .e31-price-row{display:grid;grid-template-columns:minmax(90px,1fr) minmax(90px,3fr) minmax(140px,1fr);align-items:center;gap:16px;min-width:0}
+.e34-hood-info{grid-column:1/-1;color:var(--muted);font-size:12px;line-height:1.9;overflow-wrap:anywhere}
 .e31-price-label,.e31-price-value{overflow-wrap:anywhere}
 .e31-price-value{font-variant-numeric:tabular-nums;text-align:end;font-size:12px}
 .e31-price-track{height:16px;border-radius:4px;background:var(--surface-2);overflow:hidden}

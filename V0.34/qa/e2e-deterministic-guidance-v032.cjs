@@ -24,6 +24,42 @@ const assert=(x,s)=>{if(!x)throw Error(s)};
   }
   const send=async(page,s)=>{await page.locator('#chatIn').fill(s);await page.locator('#chatSend').click();await page.waitForTimeout(180)};
   try{
+    for(const flow of ['rent','buy'])await test(flow+' preview requires consent and opens exactly the selected home',async page=>{
+      const last=()=>page.locator('#chatB .msg.bot').last();
+      async function choose(id){
+        await last().locator('[data-e31-id="'+id+'"]').click();
+        await page.locator('#chatSend').click();
+      }
+      const tokens=await page.evaluate(()=>S.tokens);
+      await choose(flow);
+      await choose('need-hood');
+      const choices=last().locator('[data-e31-id^="hood-"]');
+      assert(await choices.count()===await page.evaluate(()=>HOODS.length),'missing neighborhood prompts');
+      await choices.filter({hasText:/محلهٔ ونک/}).click();
+      await page.locator('#chatSend').click();
+      await choose('sample');
+      const pick=last().locator('[data-cba="e34Pick"]').first(),id=await pick.getAttribute('data-l');
+      assert(await page.evaluate(({flow,id})=>findH((flow==='rent'?RLIST:BLIST).find(x=>x.id===id).hood).n==='ونک',{flow,id}),'wrong neighborhood');
+      await pick.click();
+      assert(await page.evaluate(()=>E30.discAPI.collector().confirming?.type==='final'),'preview bypassed confirmation');
+      assert(await last().locator('[data-e31-id="start-service"]').count()===0,'repeated continue action');
+      await choose('confirm-current');
+      assert(await page.evaluate(({flow,id,tokens})=>CURRENT==='landing'&&CE.f===flow&&S.tokens===tokens&&
+        wd(flow).data[flow==='rent'?'listing':'blist']===id,{flow,id,tokens}),'wrong selection, charge or page');
+      assert(await last().locator('[data-cv="!skp"]').count()===1,'selected home has no next action');
+    });
+    await test('Landlord accepts separate quotes and explicit deposit/rent pairs without guessing',async page=>{
+      const ok=await page.evaluate(()=>{
+        const price=SCRIPTS.lndl.find(x=>x.id==='l_price'),rent=SCRIPTS.lndl.find(x=>x.id==='l_rent'),d={ltype:'res'};
+        for(const bad of ['۲۰ میلیون اجاره','۱ میلیارد ودیعه و -۲۰ میلیون اجاره','۱ میلیارد ودیعه و ۲ میلیارد ودیعه و ۲۰ میلیون اجاره']){
+          if(price.set(d,bad)!=='ERR'||d.ask_dep!=null)return false;
+        }
+        return !price.set(d,'۱ میلیارد ودیعه و ۲۰ میلیون اجاره')&&d.ask_dep===1e10&&d.ask_rent===2e8&&!rent.pre(d)&&
+          !price.set(d,'ودیعه ۱ میلیارد و اجاره صفر')&&d.ask_rent===0&&d.zeroRent&&!rent.pre(d)&&
+          !price.set(d,'۲ میلیارد تومان')&&rent.pre(d)&&!rent.set(d,'۲۰ میلیون تومان')&&!d.zeroRent;
+      });
+      assert(ok,'invalid or incomplete quote, unit conversion or repeated rent question');
+    });
     await test('Initial onboarding provides prompts without inventing a separate user turn',async page=>{
       const state=await page.evaluate(()=>({history:HIST.length,guide:!!document.querySelector('#chatB .e31-guide'),
         current:CURRENT,auth:!!S.auth,chatExists:!!document.getElementById('chatB'),
@@ -283,7 +319,7 @@ const assert=(x,s)=>{if(!x)throw Error(s)};
         await page.setViewportSize({width,height:900});
         await send(page,await page.evaluate(()=>E30.guide.actions.compare.prompt));
         const chart=page.locator('#chatB .e31-price-chart').last();
-        assert(await chart.locator('.e31-price-row').count()===3,'comparison did not render actual sample rows');
+        assert(await chart.locator('.e31-price-row').count()===await page.evaluate(()=>HOODS.length),'comparison did not render actual sample rows');
         const state=await page.evaluate(()=>{
           const chat=document.querySelector('.ch-main'),box=document.getElementById('chatB'),charts=box.querySelectorAll('.e31-price-chart'),chart=charts[charts.length-1];
           return {width:chat.getBoundingClientRect().width,overflow:document.documentElement.scrollWidth>innerWidth+1,

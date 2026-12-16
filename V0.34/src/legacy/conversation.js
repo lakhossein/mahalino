@@ -939,14 +939,20 @@ CBACT.caddH=function(el){
   }
   save();toast((i>=0?'حذف شد':'اضافه شد ('+fa(D.cmpH.length,0)+'/۳)'));
 };
-CBACT.selL=function(el){var D=wd('rent').data,x=findL(el.getAttribute('data-l'));if(!x||!E30.flowsAPI.rentPass(x,D)){toast('این آگهی با الزام‌های قطعی شما منطبق نیست؛ ابتدا فیلترها را آگاهانه اصلاح کنید.');return}D.listing=x.id;save();if(CURRENT==='rent')renderCurrent();botC('✓ انتخاب شد.',[['بازدید','!skp'],['مقایسه','!cmp']])};
+CBACT.selL=function(el){
+  var id=typeof el==='string'?el:el.getAttribute('data-l');
+  var D=wd('rent').data,x=findL(id);
+  if(!x||x.id!==id||!E30.flowsAPI.rentPass(x,D)){toast('این آگهی با الزام‌های قطعی شما منطبق نیست؛ ابتدا فیلترها را آگاهانه اصلاح کنید.');return}D.listing=x.id;save();if(CURRENT==='rent')renderCurrent();botC('✓ انتخاب شد.',[['بازدید','!skp'],['مقایسه','!cmp']])};
 CBACT.detL=function(el){
   var x=findL(el.getAttribute('data-l'));
   if(!spend('detail','rent','جزئیات '+x.t))return;
   botC(' <b>'+x.t+'</b> — '+findH(x.hood).n+'<br>• اجاره '+rial(x.rent)+' • رهن '+rial(x.dep)+'<br>• '+fa(x.m2,0)+' متر • '+fa(x.age,0)+' ساله • طبقهٔ '+fa(x.floor,0)+' • '+fa(x.beds,0)+' خواب<br>• '+esc(placeText(x.hood,2))+' • ★ '+fa(x.rate,1)+'<div class="qr"><button data-act="vtour" data-id="'+x.id+'">تور مجازی</button></div>',null);
 };
 CBACT.savL=function(el){var D=wd('rent').data;if(!D.saved){D.saved=[]}var id=el.getAttribute('data-l'),i=D.saved.indexOf(id);if(i>=0){D.saved.splice(i,1)}else{D.saved.push(id)}save();toast((i>=0?'حذف':'★ '+fa(D.saved.length,0)))};
-CBACT.selB=function(el){var D=wd('buy').data,x=findB(el.getAttribute('data-l'));if(!x||!E30.flowsAPI.buyPass(x,D)){toast('این آگهی با سقف بودجه یا الزام‌های قطعی شما منطبق نیست؛ ابتدا محدودیت‌ها را اصلاح کنید.');return}D.blist=x.id;save();if(CURRENT==='buy')renderCurrent();botC('✓ انتخاب شد.',[['حقوقی','!skp']])};
+CBACT.selB=function(el){
+  var id=typeof el==='string'?el:el.getAttribute('data-l');
+  var D=wd('buy').data,x=findB(id);
+  if(!x||x.id!==id||!E30.flowsAPI.buyPass(x,D)){toast('این آگهی با سقف بودجه یا الزام‌های قطعی شما منطبق نیست؛ ابتدا محدودیت‌ها را اصلاح کنید.');return}D.blist=x.id;save();if(CURRENT==='buy')renderCurrent();botC('✓ انتخاب شد.',[['حقوقی','!skp']])};
 CBACT.detB=function(el){
   var x=findB(el.getAttribute('data-l'));
   if(!spend('detail','buy','جزئیات '+x.t))return;

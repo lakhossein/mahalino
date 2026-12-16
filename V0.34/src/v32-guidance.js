@@ -63,6 +63,13 @@ E30.guide=(function(){
     if(r.id==='rent-budget'){r.prompt='می‌خواهم سقف ودیعه و اجاره ماهانه را مشخص کنم.';r.aliases=[];r.action='preference:budget_pair'}
     if(r.id==='rent-specs'){r.prompt='می‌خواهم متراژ و تعداد خواب را مشخص کنم.';r.aliases=[];r.action='preference:m2'}
   });
+  // Answers use the same editable composer and validation as typed replies.
+  add({id:'confirm-current',title:'تأیید',prompt:'درسته',action:'confirm-current'});
+  var hoodChoices=(typeof HOODS==='undefined'?[]:HOODS).map(function(h){
+    var id='hood-'+h.id.replace(/\d/g,function(n){return 'abcdefghij'[Number(n)]});
+    add({id:id,title:h.n,prompt:'محلهٔ '+h.n,action:'choose-hood',slots:['hood']});
+    return id;
+  });
   var BY_ID={},BY_PROMPT={};
   function norm(s){return String(s||'').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[\u200c\u200f]/g,' ').replace(/\s+/g,' ').replace(/[.!؟?]+$/g,'').trim().toLowerCase()}
   REGISTRY.forEach(function(r){
@@ -80,8 +87,8 @@ E30.guide=(function(){
     sell:['valuation','contracts','map'],
     invest:['neighborhood','map','valuation'],
     landlord:['contracts','services','map'],
-    neighborhood:['compare','map','rent'],
-    compare:['sample','map','rent'],
+    neighborhood:['rent','buy','map'],
+    compare:['rent','buy','map'],
     map:['compare','sample','rent'],
     valuation:['sell','neighborhood','contracts'],
     contracts:['contract-start','termination','library'],
@@ -142,6 +149,11 @@ E30.guide=(function(){
       var payment=E30.pay&&E30.pay.session();
       return !!explicit||!!state().suspended&&!(payment&&/^(processing|paid|executing)$/.test(payment.state));
     }
+    if(r.action==='confirm-current'||r.action==='choose-hood'){
+      var col=E30.discAPI.collector();
+      return col.active&&(r.action==='choose-hood'?col.expecting==='hood':
+        !!col.confirming&&['financial','final'].indexOf(col.confirming.type)>=0);
+    }
     if(r.action==='skip')return !!(E30.discAPI&&E30.discAPI.collector().expecting);
     if(r.action==='pause')return !!(CE.f&&CE.f!=='gate'&&!state().suspended);
     if(r.action==='start-service')return !!(E30.discAPI&&E30.discAPI.active());
@@ -179,15 +191,19 @@ E30.guide=(function(){
   function suggestions(){
     var col=E30.discAPI.collector(),ids=[],seen={};
     if(col.active){
-      if(col.expecting==='persona')ids=['persona-student','persona-couple','persona-young','persona-family','skip-preference','sample'];
+      if(col.confirming&&col.confirming.type==='final')ids=['confirm-current'];
+      else if(col.expecting==='hood')ids=hoodChoices.concat(['skip-preference',col.wf==='rent'||col.wf==='buy'?'sample':'start-service']);
+      else if(col.expecting==='persona')ids=['persona-student','persona-couple','persona-young','persona-family','skip-preference','sample'];
       else if(col.expecting)ids=['skip-preference',col.wf==='rent'||col.wf==='buy'?'sample':'start-service'];
       else{
         E30.discAPI.missing(col.wf).forEach(function(f){
           var id=f.id==='budget_dep'||f.id==='budget_rent'?'rent-budget':preferenceId(f.id);
           if(BY_ID[id]&&!seen[id]){ids.push(id);seen[id]=true}
         });
-        ids=ids.slice(0,4).concat(col.wf==='rent'||col.wf==='buy'?['sample','start-service']:['start-service']);
+        // Keep the first four priorities, but always expose the location entry.
+        ids=ids.slice(0,ids.indexOf('need-hood')===4?5:4).concat(col.wf==='rent'||col.wf==='buy'?['sample','start-service']:['start-service']);
       }
+      if(col.confirming&&col.confirming.type==='financial')ids.unshift('confirm-current');
       if(['compare','neighborhood','rent-area'].indexOf(state().node)>=0&&typeof HOODS!=='undefined'&&HOODS.some(function(h){return h.ll}))ids=ids.concat(['map']);
     }else{
       var node=effectiveNode();ids=GROUPS[node]||GROUPS.home;
@@ -221,23 +237,27 @@ E30.guide=(function(){
       '</div><p class="note">اطلاعات از همین مرورگر خوانده شده است؛ هیچ داده‌ای ساخته نشده.</p>',null);
   }
   function compare(text){
+    if(CE.f==='gate'){CE.f=null;CE.i=0;CE.li=0;CE.hist=[]}
     var list=(typeof HOODS!=='undefined'&&Array.isArray(HOODS))?HOODS:[],t=norm(text);
-    var header='<b>مقایسهٔ نمایشی محله‌ها</b><p class="note">فقط دادهٔ داخلی و ساختگی Mahalino، نه تحلیل زندهٔ بازار. قیمت خرید نمونه به‌ازای هر متر مربع، با واحد تومان؛ دادهٔ دسترسی و زمان سفر تأیید نشده است.</p>';
+    var header='<b>مقایسهٔ نمایشی محله‌ها</b><p class="note">فقط دادهٔ داخلی و ساختگی Mahalino، نه تحلیل زندهٔ بازار. قیمت خرید هر متر، ودیعه و اجارهٔ ماهانه به تومان هستند. فاصلهٔ تقریبی مترو از داده‌های ذخیره‌شدهٔ نقشه است. زمان سفر مشخص نیست.</p>';
     /* Coordinates alone do not establish adjacency, commuting or transit access.
        Never substitute arbitrary neighborhoods for an unsupported area query. */
     if(/اطراف|نزدیک|سمت/.test(t)){
       botC(header+'<p class="e31-geo-unavailable">دادهٔ تأییدشده‌ای برای تعیین محله‌های نزدیک محدودهٔ درخواستی ندارم. محله‌ای را به‌عنوان همجوار پیشنهاد نمی‌کنم. برای مقایسهٔ عمومی قیمت، نام محله‌های موجود را مشخص کنید یا «قیمت نمونهٔ محله‌های موجود رو مقایسه کن» را بفرستید.</p>',null);return;
     }
     var tokens=' '+norm(t.replace(/[،,؛:()«»]/g,' '))+' ';
-    var named=list.filter(function(h){return tokens.indexOf(' '+norm(h.n||'')+' ')>=0}),picks=named.length?named:list.slice(0,3);
+    var named=list.filter(function(h){return tokens.indexOf(' '+norm(h.n||'')+' ')>=0}),picks=named.length?named:list;
     if(picks.length<2){botC(header+'<p>برای مقایسه حداقل دو محلهٔ دارای داده لازم است؛ محلهٔ دوم را مشخص کنید.</p>',null);return}
     var prices=picks.map(function(h){return Number(h.buyBase)||0}),max=Math.max.apply(null,[0].concat(prices));
     var rows=picks.map(function(h){
       var value=Number(h.buyBase),valid=isFinite(value)&&value>0;
       var price=valid&&typeof rial==='function'?rial(value):'دادهٔ قابل نمایش موجود نیست';
+      var places=typeof OSM!=='undefined'&&OSM[h.id],metro=places&&places.cats&&places.cats.metro;
+      var distance=metro&&Number.isFinite(metro.km)?fa(Math.round(metro.km*1000),0)+' متر':'داده در دسترس نیست';
       return '<div class="e31-price-row" data-hood="'+qesc(h.n||'')+'"><span class="e31-price-label">'+esc(h.n||'محلهٔ نمونه')+'</span>'+
         '<span class="e31-price-track" aria-hidden="true"><span style="width:'+(valid&&max?Math.round(value/max*100):0)+'%"></span></span>'+
-        '<b class="e31-price-value">'+esc(price)+'</b></div>';
+        '<b class="e31-price-value">'+esc(price)+'</b>'+
+        '<small class="e34-hood-info">ودیعهٔ نمونه '+esc(rial(h.avgDep))+' • اجارهٔ ماهانه '+esc(rial(h.avgRent))+' • فاصله تا مترو '+esc(distance)+'</small></div>';
     }).join('');
     botC(header+(rows?'<div class="e31-price-chart" role="group" aria-label="مقایسهٔ قیمت نمونهٔ خرید هر متر مربع">'+rows+'</div>':'<p>دادهٔ نمونهٔ محله در دسترس نیست.</p>'),null);
   }
@@ -339,8 +359,8 @@ E30.guide=(function(){
     }
     return E30.discAPI.answer(id,value).ok;
   }
-  function sample(explicitFlow){
-    var col=S.ctx30Collectors&&S.ctx30Collectors[S.ctx30ActiveKey];
+  function sampleMatches(explicitFlow){
+    var col=E30.discAPI.collector();
     var flow=explicitFlow||((col&&col.active?col.wf==='buy':CE.f==='buy')?'buy':'rent'),f=E30.discAPI.getF;
     var dep=f('budget_dep'),rent=f('budget_rent'),budget=f('buy_budget'),age=f('prop_age');
     var rules=f('prefRules')||{},floor=f('floor_preference');
@@ -357,11 +377,17 @@ E30.guide=(function(){
     if(floor&&floor.level==='required'){D.P.requiredFloor=floor;D.PR.requiredFloor=floor}
     var all=flow==='buy'?BLIST:RLIST;
     var matches=all.filter(function(x){return flow==='buy'?E30.flowsAPI.buyPass(x,D):E30.flowsAPI.rentPass(x,D)});
+    return {flow:flow,matches:matches};
+  }
+  function sample(explicitFlow){
+    var result=sampleMatches(explicitFlow),matches=result.matches,flow=result.flow;
+    var owner=criteriaOwner(flow,'sample',true);
     var cards=matches.slice(0,3).map(function(x){
       var h=flow==='buy'?chatBCard(x,false):chatListCard(x,false);
-      /* Preview keeps details and save controls. Choosing a service is separate
-         from these result cards; legacy selection expects an active flow. */
-      return h.replace(/<button\b[^>]*data-cba="sel[LB]"[^>]*>[\s\S]*?<\/button>/g,'');
+      // Never invoke legacy list controls from a discovery preview.
+      return h.replace(/<button\b[^>]*data-cba="sel[LB]"[^>]*>[\s\S]*?<\/button>/g,function(){
+        return owner?'<button type="button" class="btn btn-xs btn-primary" data-cba="e34Pick" data-owner="'+qesc(owner)+'" data-flow="'+flow+'" data-l="'+qesc(x.id)+'">انتخاب</button>':'';
+      });
     }).join('');
     botC('<b>آگهی‌های منطبق با اطلاعات فعلی: '+fa(matches.length,0)+'</b><p class="note">دادهٔ ساختگی نمونه، نه آگهی زنده. ترجیحات اعلام‌نشده فیلتر نمی‌شوند.'+
       (matches.length>3?' سه نمونهٔ نخست نمایش داده می‌شود.':'')+'</p>'+
@@ -513,6 +539,7 @@ E30.guide=(function(){
       return true;
     }
     if(!r||!can(r,true))return false;
+    if(r.action==='choose-hood'||r.action==='confirm-current')return E30.discAPI.route(String(t));
     return beginService(r,String(t));
   }
   function beginService(r,text){
@@ -600,6 +627,20 @@ E30.guide=(function(){
       CE.f=m;CE.i=Math.max(0,Math.min(SCRIPTS[m].length-1,w.step-1));CE.li=0;CE.hist=[];ceStep();return true;
     }
     ACT.wfOpen=ACT.resume=resumeWork;
+    CBACT.e34Pick=function(el){
+      var flow=el.dataset.flow,api=E30.discAPI,owner=el.dataset.owner;
+      if(!el.isConnected||!owner||criteriaOwner(flow,'sample',false)!==owner||
+         (!api.active()&&CE.f&&CE.f!=='gate')){
+        toast('این جست‌وجو دیگر فعال نیست.');return;
+      }
+      var item=sampleMatches(flow).matches.find(function(x){return x.id===el.dataset.l});
+      if(!item){toast('این آگهی دیگر با شرایط فعلی منطبق نیست.');return}
+      if(!api.active()){
+        if(CE.f==='gate'){CE.f=null;CE.i=0;CE.li=0;CE.hist=[]}
+        wfNew(flow);api.start(flow,true);
+      }
+      CBACT.e30UseKnown(null,item);
+    };
     CBACT.e33EditCriteria=function(el){
       var flow=el.getAttribute('data-flow'),source=el.getAttribute('data-source'),owner=el.getAttribute('data-owner');
       if(!owner||criteriaOwner(flow,source,false)!==owner){toast('این جست‌وجو دیگر فعال نیست.');return}

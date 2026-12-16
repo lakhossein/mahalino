@@ -43,3 +43,39 @@ price.c.E30.discAPI.preference('price_per_m2');price.c.E30.discAPI.route(String(
 assert(price.shown.length>0&&price.shown.every(x=>x.ppm===b.ppm),'per-square-meter cap was not applied to actual listings');
 assert.equal(price.c.E30.discAPI.getF('buy_budget'),null,'unit price contaminated total purchase budget');
 console.log('PASS branch-specific optional data: loan/income prerequisites, public money units, independent price-per-meter filters');
+
+for(const flow of ['rent','buy','sell','landlord']){
+  for(const hood of seed.c.HOODS){
+    const r=runtime(flow),g=r.c.E30.guide,api=r.c.E30.discAPI;
+    const choices=g.registry.filter(x=>x.action==='choose-hood');
+    assert.equal(choices.length,r.c.HOODS.length);
+    assert(g.route(g.actions['need-hood'].prompt));
+    const choice=choices.find(x=>x.title===hood.n);
+    assert(g.canSuggest(choice.id)&&g.route(choice.prompt));
+    assert.equal(api.getF('hood'),hood.id,flow+' lost the selected neighborhood '+hood.n);
+    assert(!g.canSuggest(choice.id),'stale neighborhood suggestion still active');
+  }
+}
+for(const flow of ['rent','buy']){
+  const r=runtime(flow),api=r.c.E30.discAPI;
+  api.preference('prefs');api.route('آسانسور');
+  assert.equal(api.collector().expecting,null);
+  assert.equal(api.getF('prefRules').elevator,'preferred');
+  assert(!api.missing(flow).some(x=>x.id==='prefs'));
+  assert(api.answer('prefs','پارکینگ الزامی').ok);
+  assert(api.answer('prefs','پارکینگ مهم نیست').ok);
+  assert.equal(api.getF('prefRules').elevator,'preferred');
+  assert.equal(api.getF('prefRules').parking,'irrelevant');
+  assert(api.answer('prefs','رد').skip);
+  assert.equal(api.getF('prefRules'),null);
+  assert.equal(api.getF('prefs'),null);
+}
+for(const wording of ['تک مالک','شخصی']){
+  const r=runtime('sell'),api=r.c.E30.discAPI;
+  api.preference('ownership');api.route(wording);
+  assert.equal(api.getF('ownership'),'single');
+  assert.equal(api.getF('docs'),null,'ownership does not establish deed type');
+  api.preference('property_floor');api.route('طبقه سوم');
+  assert.equal(api.getF('property_floor'),3);
+}
+console.log('PASS V0.34 neighborhood prompts, soft preferences, independent ownership and ordinal floors');
