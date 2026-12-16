@@ -33,20 +33,21 @@ class PackagingContract(unittest.TestCase):
         packager.verify([32])
         self.assertTrue((self.output / 'v0.32/build_v032.js').is_file())
 
-    def test_v033_source_package_remains_rebuildable_alongside_v032(self):
-        version = self.root / 'V0.33'
-        version.mkdir()
-        (version / 'Mahalino+V0.33.html').write_text('<script src="asset.js"></script>')
-        (version / 'asset.js').write_text('var ok=true;')
-        (version / 'build_v033.js').write_text('// builder')
-        (version / 'README.md').write_text('source contract')
-        self.assertEqual(packager.build(), [33, 32])
-        packager.verify([33, 32])
+    def test_new_source_packages_remain_rebuildable_alongside_v032(self):
         import json
-        source = self.output / 'v0.33'
-        self.assertTrue((source / 'build_v033.js').is_file())
-        self.assertEqual(json.loads((source / 'package-manifest.json').read_text())['kind'], 'rebuildable-source')
-        self.assertTrue((self.output / 'v0.32/build_v032.js').is_file())
+        for number in (33, 34):
+            version = self.root / f'V0.{number}'
+            version.mkdir()
+            (version / f'Mahalino+V0.{number}.html').write_text('<script src="asset.js"></script>')
+            (version / 'asset.js').write_text('var ok=true;')
+            (version / f'build_v0{number}.js').write_text('// builder')
+            (version / 'README.md').write_text('source contract')
+        self.assertEqual(packager.build(), [34, 33, 32])
+        packager.verify([34, 33, 32])
+        for number in (32, 33, 34):
+            source = self.output / f'v0.{number}'
+            self.assertTrue((source / f'build_v0{number}.js').is_file())
+            self.assertEqual(json.loads((source / 'package-manifest.json').read_text())['kind'], 'rebuildable-source')
 
     def test_missing_asset_preserves_previous_output(self):
         packager.build()

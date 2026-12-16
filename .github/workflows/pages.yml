@@ -57,8 +57,11 @@ jobs:
     # Gate every newly packaged version before publication.
     uses: ./.github/workflows/mahalino-v033-quality-gate.yml
 
+  quality-v034:
+    uses: ./.github/workflows/mahalino-v034-quality-gate.yml
+
   publish:
-    needs: [workflow-contract, quality-v030, quality-v031, quality-v032, quality-v033]
+    needs: [workflow-contract, quality-v030, quality-v031, quality-v032, quality-v033, quality-v034]
     # Keep the implicit success() guard; pull requests only validate.
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
