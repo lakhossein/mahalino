@@ -142,6 +142,8 @@ CBACT.mktCtl=function(el){
   var box=el.closest('.mkti');if(!box)return;
   var k=el.getAttribute('data-k'),v=el.getAttribute('data-v');
   if(k)box.setAttribute('data-'+k,v);
+  var panel=box.closest('.market-chat'),links=panel&&panel.querySelector('.market-links');
+  if(links)links.outerHTML=RINT.marketActions(findH(box.getAttribute('data-h')),box.getAttribute('data-mode')==='rent');
   box.outerHTML=E27.marketHTML({h:box.getAttribute('data-h'),mode:box.getAttribute('data-mode'),period:+box.getAttribute('data-period')||12});
 };
 CBACT.mktMore=function(el){

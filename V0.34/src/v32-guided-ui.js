@@ -189,10 +189,18 @@ E30.uiTidyInit=function(){
   if(E25&&typeof E25.remDoSave==='function'){
     var legacySave=E25.remDoSave;
     E25.remDoSave=function(){
-      if(E25.rem&&!(Number(E25.rem.due)>Date.now())){
-        botC('برای یادآور باید زمان آینده انتخاب شود؛ لطفاً تاریخ جدید بگویید.',null);
+      var r=E25.rem;
+      if(!r||r.stage!=='confirm')return false;
+      var dateOnly=/^\d{4}-\d{2}-\d{2}$/.test(r.due);
+      var ts=dateOnly?Date.parse(r.due+'T00:00:00'):Number(r.due);
+      if(!Number.isFinite(ts)||ts<=Date.now()||(dateOnly&&localStamp(ts).slice(0,10)!==r.due)){
+        r.stage='due';r.due=null;
+        botC('تاریخ معتبر و آینده را وارد کنید یا «انصراف» بفرستید.'+
+          '<div class="qr"><button data-cba="remDue25" data-v="فردا">فردا</button>'+
+          '<button data-cba="remDue25" data-v="پس‌فردا">پس‌فردا</button></div>',null);
         return false;
       }
+      r.due=ts;
       return legacySave.apply(this,arguments);
     };
   }

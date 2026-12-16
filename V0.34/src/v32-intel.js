@@ -371,7 +371,7 @@ E30.disc=(function(){
       var commuteImportant=!/مهم نیست|اهمیت ندارد|نزدیکی.*نمی ?خوام/.test(nt);
       if(getF('work_commute')!==commuteImportant){setF('work_commute',commuteImportant,{src:src});found++}
     }
-    if((financialFlow==='invest'||COL.wf==='invest')&&/وام|تسهیلات/.test(nt)){setF('invest_loan_context',!/بدون وام|وام نمی|وام ندار|وام لازم نیست/.test(nt),{src:src});found++}
+    if((financialFlow==='invest'||COL.wf==='invest')&&/(?:^|[^آ-ی])(?:وام|تسهیلات)(?=$|[^آ-ی])/.test(nt)){setF('invest_loan_context',!/بدون (?:وام|تسهیلات)|(?:وام|تسهیلات) (?:نمی|ندار|لازم نیست)/.test(nt),{src:src});found++}
     if(/مهاجرت/.test(nt)&&!getF('migrating')){setF('migrating','yes',{src:src});found++}
     /* rooms / m2 / age — word-numbers included («دو خواب») */
     var WN={'یک':1,'یک ':1,'دو':2,'سه':3,'چهار':4,'پنج':5};
@@ -947,9 +947,19 @@ E30.disc=(function(){
         var asset=/زمین|land/.test(nt)?'land':/تجاری|مغازه|commercial/.test(nt)?'commercial':/ساخت|پروژه|development/.test(nt)?'development':/مسکونی|آپارتمان|residential/.test(nt)?'residential':null;
         if(!asset)return {ok:false};setF(id,asset,{src:'answer'});return {ok:true};
       }
+      case 'invest_loan_context':{
+        var no=/^(?:نه|خیر|بدون وام|وام ندارم|وام نمی خواهم|وام نمی خوام)$/.test(nt.trim());
+        if(!no&&!/^(?:بله|آره|اره|وام دارم|با وام)$/.test(nt.trim()))return {ok:false};
+        setF(id,!no,{src:'answer'});
+        if((no&&getF('invest_financing')==='mixed')||(!no&&getF('invest_financing')==='cash'))markUnknown('invest_financing');
+        return {ok:true};
+      }
       case 'invest_financing':{
         var finance=/بدون وام|شخصی|cash/.test(nt)?'cash':/وام|تسهیلات|mixed/.test(nt)?'mixed':/نمی ?دانم|مشخص نیست|unknown/.test(nt)?'unknown':null;
-        if(!finance)return {ok:false};setF(id,finance,{src:'answer'});return {ok:true};
+        if(!finance)return {ok:false};
+        setF(id,finance,{src:'answer'});
+        if(finance!=='unknown')setF('invest_loan_context',finance==='mixed',{src:'answer'});
+        return {ok:true};
       }
       case 'invest_management':{
         var management=/زمان ندارم|وقت ندارم|none/.test(nt)?'none':/مدیر|مشاور|delegate/.test(nt)?'delegate':/خودم|شخصا|self/.test(nt)?'self':null;
@@ -1068,8 +1078,8 @@ E30.disc=(function(){
         return {ok:false};
       }
       case 'invest_risk':{
-        if(/بی ?ریسک|کم |محافظه/.test(nt)){setF('invest_risk','کم',{src:'answer'});return {ok:true}}
-        if(/بالاست|زیاد|قبول/.test(nt)){setF('invest_risk','بالا',{src:'answer'});return {ok:true}}
+        if(/قبول ندارم|نمی ?پذیرم|تحمل ندارم|نمی ?کنم|بی ?ریسک|محافظه|(?:^| )کم(?:$| )/.test(nt)){setF('invest_risk','کم',{src:'answer'});return {ok:true}}
+        if(/بالا|زیاد|قبول دارم|می ?پذیرم/.test(nt)){setF('invest_risk','بالا',{src:'answer'});return {ok:true}}
         if(/متوسط|وسط/.test(nt)){setF('invest_risk','متوسط',{src:'answer'});return {ok:true}}
         return {ok:false};
       }
@@ -1457,7 +1467,7 @@ E30.disc=(function(){
         return true;
       }
       if(wf==='invest'){
-        ceStart('invp');
+        ceStart('invp',true);
         var D4=wd('invp').data;
         var ob=getF('invest_objective');if(ob)D4.objective=ob;
         var cap=getF('invest_capital');if(cap&&cap.v)D4.cap=cap.v[1];

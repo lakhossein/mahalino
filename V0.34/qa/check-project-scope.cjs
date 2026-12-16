@@ -23,6 +23,10 @@ assert.equal(c.S.wfs.length,count,'browsing projects created an operational work
 console.log('PASS project scope: role-free catalog, delayed approval identity, unrelated state and read-only progress');
 
 const bidStep=c.SCRIPTS.mkt.find(s=>s.id==='bid'),amount={};
+for(const [index,[label,value]] of bidStep.chips().entries()){
+  c.moneyCanonical(()=>assert.equal(bidStep.set(amount,value),null,label));
+  assert.equal(amount.bidAmt,[8e10,1e11,1.2e11][index],label);
+}
 assert.equal(bidStep.set(amount,'۸ میلیارد تومان'),null);assert.equal(amount.bidAmt,8e10);
 c.moneyCanonical(()=>{assert.equal(bidStep.set(amount,'80000000000'),null)});assert.equal(amount.bidAmt,8e10);
 assert.equal(bidStep.set(amount,'نامعتبر'),'ERR');assert.equal(amount.bidAmt,8e10);

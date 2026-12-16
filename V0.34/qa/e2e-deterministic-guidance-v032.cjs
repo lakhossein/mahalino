@@ -24,6 +24,54 @@ const assert=(x,s)=>{if(!x)throw Error(s)};
   }
   const send=async(page,s)=>{await page.locator('#chatIn').fill(s);await page.locator('#chatSend').click();await page.waitForTimeout(180)};
   try{
+    // Operate the controls in the newest answer, never a stale action in chat history.
+    const pressLast=async(page,selector)=>{
+      const button=page.locator('#chatB .msg.bot').last().locator(selector).first();
+      await button.waitFor({state:'attached',timeout:5000});
+      await button.evaluate(el=>el.click());
+      await page.waitForTimeout(180);
+    };
+    await test('Manual reminder accepts tomorrow and records a future local timestamp once',async page=>{
+      const press=s=>pressLast(page,s);
+      await press('[data-service="reminder"]');
+      await press('[data-cba="remMenu28"]');
+      await press('[data-cba="remAdd28b"]');
+      await send(page,'پیگیری پرونده آزمایشی');
+      await send(page,'فردا');
+      await send(page,'نه');
+      await press('[data-cba="remSave25"]');
+      assert(await page.evaluate(()=>{
+        const saved=S.reminders.filter(r=>r.title==='پیگیری پرونده آزمایشی');
+        const tomorrow=new Date();tomorrow.setDate(tomorrow.getDate()+1);tomorrow.setHours(0,0,0,0);
+        return saved.length===1&&saved[0].due===tomorrow.getTime();
+      }),'manual reminder due date was lost or shifted');
+    });
+    await test('Market resolves Pounak separately from Vanak and refreshes the selected market links',async page=>{
+      const press=s=>pressLast(page,s);
+      await press('[data-cq^="بازار"]');
+      await send(page,'پونک');
+      const chart=page.locator('#chatB .msg.bot').last().locator('.mkti');
+      assert((await chart.locator('.mkti-h').innerText({timeout:3000})).includes('پونک'),'wrong market');
+      const vanak=await page.evaluate(()=>HOODS.find(h=>h.n==='ونک').id);
+      await press('[data-cba="mktCtl"][data-v="'+vanak+'"]');
+      await press('[data-cba="mktCtl"][data-v="rent"]');
+      assert(await chart.getAttribute('data-h')===vanak&&await chart.getAttribute('data-mode')==='rent','chart selection stale');
+      assert(await page.locator('#chatB .msg.bot').last().locator('.market-links [data-cq="بازار خرید ونک"]').count()===1,'stale market links');
+    });
+    await test('Bookmarked stay rejects negative nights and keeps check-in available after host approval',async page=>{
+      const press=s=>pressLast(page,s),choose=v=>press('[data-cv="'+v+'"]');
+      await press('[data-service="stay"]');
+      await choose('تهران');await choose('آخر هفته');await choose('2');
+      await press('[data-cba="savS"]');await choose('!nx');
+      await send(page,'-3');
+      assert(await page.evaluate(()=>SCRIPTS.stay[CE.i].id==='ngt'&&!wd('stay').data.nights),'negative nights accepted');
+      await choose('3');await choose('!b');await press('[data-paygo]');
+      await page.waitForFunction(()=>Array.from(document.querySelectorAll('#chatB .msg.bot')).at(-1).textContent.includes('میزبان تأیید کرد'),null,{timeout:6000});
+      const last=page.locator('#chatB .msg.bot').last();
+      assert(!await last.locator('[data-cv="!back"]').count(),'paid stay can be edited');
+      await choose('!c');
+      assert(await page.evaluate(()=>wd('stay').data.checked&&SCRIPTS.stay[CE.i].id==='rev'),'check-in unavailable');
+    });
     for(const flow of ['rent','buy'])await test(flow+' preview requires consent and opens exactly the selected home',async page=>{
       const last=()=>page.locator('#chatB .msg.bot').last();
       async function choose(id){

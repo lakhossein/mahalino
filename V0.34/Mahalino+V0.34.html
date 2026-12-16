@@ -5233,7 +5233,7 @@ function CHIP5(){return [['۱','1'],['۲','2'],['۳','3'],['۴','4'],['۵','5']]
 function ceEnd(){
   var f=CE.f;CE.f=null;
   var backBtn=null;
-  try{if(f&&MODBY[f]){backBtn=['ادامه در فلو (قدم‌به‌قدم)','F:step:'+f]}}catch(e){if(typeof MahalinoDiagnostics!=='undefined')MahalinoDiagnostics.record('legacy/conversation.js:159',e,'caught');}
+  try{if(f&&MODBY[f]&&wf(f)&&!wf(f).done){backBtn=['ادامه در فلو (قدم‌به‌قدم)','F:step:'+f]}}catch(e){if(typeof MahalinoDiagnostics!=='undefined')MahalinoDiagnostics.record('legacy/conversation.js:159',e,'caught');}
   var chips=[['منوی اصلی','!menu'],['درخواست‌های من','F:reqs']];
   if(backBtn){chips.unshift(backBtn)}
   botC('<b>فلوی '+((f&&MODBY[f])?MODBY[f].t:'گفت‌وگو')+' تکمیل شد و در داشبورد ثبت گردید.</b>',chips);
@@ -5285,6 +5285,7 @@ function ceVal(v){
       else{botC(pm.msg);return}
     }else{v=String(pm.value);note=pm.note}
   }else if(st.count){
+    if(CE.f==='stay'&&/[-−–—]|منفی/.test(v0)){botC(st.err||'عدد مثبت وارد کنید.',st.chips?st.chips(D):null);return}
     var pc=parseCountFA(v0);
     if(!pc.ok){botC(pc.msg);return}
     v=String(pc.value);
@@ -5329,7 +5330,9 @@ function ceSend(t){
   if(CE.f){
     var stc=(SCRIPTS[CE.f]||{})[CE.i];
     if(stc&&stc.chips){
-      var mc=matchChipText(t,stc.chips(wd(CE.f).data));
+      // Chip text normalization removes punctuation, including a numeric minus.
+      var signedCount=stc.count&&/[-−–—]|منفی/.test(t);
+      var mc=!signedCount&&matchChipText(t,stc.chips(wd(CE.f).data));
       var numericStep=!!(stc.money||stc.count||stc.range||stc.moneyRange||stc.kind==='num');
       if(mc&&(mc.exact||(!numericStep&&stc.kind!=='text'))){usrC(t);ceVal(mc.value);return}
     }
@@ -5444,7 +5447,7 @@ SCRIPTS.gate=[
  chips:function(){return [[' الان مشخص می‌کنم','!pnow'],[' بعداً','!pskip']]},
  acts:{pnow:function(){CE.i=1;ceStep()},pskip:function(){CE.i=1;ceStep()}}},
 {id:'menu',q:'عالی! چه کاری می‌خواهید انجام دهید؟<br><small>کل فلو را می‌توانید همین‌جا گفت‌وگو‌محور انجام دهید.</small>',
- chips:function(){return [[' اجاره','F:rent'],[' خرید','F:buy'],[' سرمایه‌گذاری','F:invp'],[' پروژه‌ها','F:mkt'],[' اقامتگاه','F:stay'],['نقشه','F:dashx'],[' راهنما','!help']]}}
+ chips:function(){return [[' اجاره','F:rent'],[' خرید','F:buy'],[' سرمایه‌گذاری','F:invp'],[' پروژه‌ها','F:mkt'],[' اقامتگاه','F:stay'],['نقشه','F:chatmap'],[' راهنما','!help']]}}
 ];
 SCRIPTS.rent=[
 {id:'dep',money:true,q:' <b>مبلغ ودیعهٔ شما</b> چقدر است؟ (تومان — عدد دقیق وارد کنید)',kind:'num',
@@ -5828,7 +5831,7 @@ SCRIPTS.mkt=[
  }},
 {id:'bid',money:true,pre:function(D){return D.role==='con'},
  q:' قیمت پایهٔ پیشنهاد (تومان — تایپ کنید)؟',kind:'num',
- chips:function(){return [['۸ میلیارد','8000000000'],['۱۰ میلیارد','10000000000'],['۱۲ میلیارد','12000000000']]},
+ chips:function(){return [['۸ میلیارد','۸ میلیارد تومان'],['۱۰ میلیارد','۱۰ میلیارد تومان'],['۱۲ میلیارد','۱۲ میلیارد تومان']]},
  set:function(D,v){D.bidAmt=+pd(v)||8000000000;return null}},
 {id:'adj',pre:function(D){return D.role==='con'},
  q:' شرط تعدیل؟',chips:function(){return [['بدون تعدیل','none'],['نرخ رسمی مصالح (توصیه)','full'],['سقف ۱۰٪','cap10']]},set:function(D,v){D.adj=v;return null}},
@@ -5849,7 +5852,9 @@ SCRIPTS.mkt=[
      if(d2.data.confirmed)return;
      d2.data.confirmed=true;
      if(rid)setReq(rid,'تأیید شد');
-     save();botC('در شبیه‌سازی، کارفرما پیشنهاد پروژهٔ '+PRJ[d2.data.bid.prj].t+' را تأیید کرد؛ این واگذاری واقعی نیست.');
+     save();
+     var active=CE.f==='mkt'&&S.active.mkt===bidWfId&&SCRIPTS.mkt[CE.i]&&SCRIPTS.mkt[CE.i].id==='st';
+     botC('در شبیه‌سازی، کارفرما پیشنهاد پروژهٔ '+PRJ[d2.data.bid.prj].t+' را تأیید کرد؛ این واگذاری واقعی نیست.',active?[['بررسی وضعیت','!chk']]:null);
      if(CURRENT==='mkt'||CURRENT==='dash')renderCurrent();
    },3000);
    ceJump('st');
@@ -5969,7 +5974,19 @@ SCRIPTS.stay=[
   all:function(D){botC('همه:<div class="chcards">'+SLIST.map(function(s){return chatStayCard(s,D.stay===s.id,(D.savedS||[]).indexOf(s.id)>=0)}).join('')+'</div>',[['رزرو','!nx']])},
   dist:function(D){if(!D.stay){botC('اول یک اقامتگاه را انتخاب کنید.');return}var s=findS(D.stay);botC('<b>'+s.t+'</b>'+placesHTML(s.ll,8),[['نقشه','!map']])},
   map:function(){go('map')},
-  nx:function(){if(!wd('stay').data.stay){botC('اول یک اقامتگاه «انتخاب» یا «☆ نشان» کنید.');return}ceJump('ngt')}
+  nx:function(D){
+    if(!D.stay){
+      var saved=SLIST.filter(function(s){return (D.savedS||[]).indexOf(s.id)>=0});
+      if(saved.length===1)D.stay=saved[0].id;
+      else{
+        botC((saved.length?'از نشان‌شده‌ها یکی را برای رزرو انتخاب کنید.':'یک اقامتگاه را برای رزرو انتخاب کنید.')+
+          '<div class="chcards">'+(saved.length?saved:stayList(D.city)).map(function(s){
+            return chatStayCard(s,false,!!saved.length);
+          }).join('')+'</div>',[['همهٔ شهرها','!all']]);return;
+      }
+    }
+    D.city=findS(D.stay).city;save();ceJump('ngt');
+  }
  }},
 {id:'ngt',count:true,q:' چند شب؟ (عدد تایپ کنید)',kind:'num',
  chips:function(){return [['۳','3'],['۷','7'],['۱۰','10']]},
@@ -5982,10 +5999,16 @@ SCRIPTS.stay=[
    var s=findS(D.stay);
    if(!spend('stay','stay','رزرو '+s.t))return;
    D.code=String(1000+Math.floor(Math.random()*9000));
-   var rid=addReq('stay','رزرو','رزرو '+s.t+' — '+esc(D.city||''),'در انتظار','کد: '+D.code);
+   var rid=addReq('stay','رزرو','رزرو '+s.t+' — '+esc(s.city),'در انتظار','کد: '+D.code);
    save();
-   setTimeout(function(){setReq(rid,'تأیید شد');botC(' میزبان تأیید کرد.')},2000);
-   ceJump('chk');
+   var bookingId=wd('stay').id;
+   setTimeout(function(){
+     setReq(rid,'تأیید شد');
+     if(CE.f==='stay'&&S.active.stay===bookingId&&SCRIPTS.stay[CE.i]&&SCRIPTS.stay[CE.i].id==='chk'&&!D.checked)
+       botC('میزبان تأیید کرد. '+SCRIPTS.stay[CE.i].q(D),[['ورود انجام شد','!c']]);
+   },2000);
+   // The reservation is committed. Back must not edit its city, dates or price.
+   CE.hist=[];CE.i++;CE.li=0;ceStep();
  }}},
 {id:'chk',q:function(D){return ' کد عبور شما (فعال از ۱۴:۰۰): <b>'+(D.code||'4821')+'#</b> — ورود انجام شد؟'},
  chips:function(){return [['ورود انجام شد','!c']]},
@@ -6048,8 +6071,16 @@ CBACT.detPr=function(el){
 };
 CBACT.pinfoPr=function(el){openProjectInfoModal(+el.getAttribute('data-i'))};
 CBACT.viewBids=function(el){ACT.mBids(el)};
-CBACT.selS=function(el){var D=wd('stay').data;D.stay=el.getAttribute('data-l');save();if(CURRENT==='stay')renderCurrent();botC('✓ انتخاب شد.',[['رزرو','!nx']])};
-CBACT.savS=function(el){var D=wd('stay').data;if(!D.savedS){D.savedS=[]}var id=el.getAttribute('data-l'),i=D.savedS.indexOf(id);if(i>=0){D.savedS.splice(i,1)}else{D.savedS.push(id)}save();toast((i>=0?'حذف':'★ '+fa(D.savedS.length,0)))};
+CBACT.selS=function(el){
+  var D=wd('stay').data;
+  if(D.code){toast('برای تغییر اقامتگاه، رزرو تازه‌ای شروع کنید.');return}
+  D.stay=el.getAttribute('data-l');D.city=findS(D.stay).city;save();
+  if(CURRENT==='stay')renderCurrent();
+  botC('✓ انتخاب شد.',[['رزرو','!nx']]);
+};
+CBACT.savS=function(el){var D=wd('stay').data;if(!D.savedS){D.savedS=[]}var id=el.getAttribute('data-l'),i=D.savedS.indexOf(id);if(i>=0){D.savedS.splice(i,1)}else{D.savedS.push(id)}
+  el.textContent=i>=0?'☆':'★';el.setAttribute('aria-pressed',i<0?'true':'false');
+  save();toast((i>=0?'حذف':'★ '+fa(D.savedS.length,0)))};
 CBACT.detS=function(el){
   var s=findS(el.getAttribute('data-l'));
   botC(' <b>'+s.t+'</b> — '+s.city+'<br>• هر شب: <b>'+rial(s.p)+'</b><br>• امکانات: '+s.amens.join('، ')+'<br>• قوانین: '+s.rules.join('؛ ')+'<br>• دسترسی: '+s.acc+'<br>• نظرات: '+s.revs.map(function(r){return '«'+r.t+'» ★'+fa(r.s,0)}).join(' | '));
@@ -6151,13 +6182,12 @@ function rcDonut(title,parts,note){
 }
 /* ── کمکی‌های زمینه ── */
 function hoodsIn(t){
-  var q=normFa(t).replace(/s+/g,''),out=[],i;
-  if(!q)return out;
-  for(i=0;i<HOODS.length;i++){
-    var n=normFa(HOODS[i].n).replace(/s+/g,'');
-    if(q.indexOf(n)>=0||(n.indexOf(q)>=0&&q.length>=3))out.push(HOODS[i]);
-  }
-  return out;
+  var q=normFa(t).replace(/[«»؛:؟?!().]/g,' ').replace(/\s+/g,' ').trim();
+  if(!q)return [];
+  return HOODS.filter(function(h){
+    var n=normFa(h.n);
+    return (' '+q+' ').indexOf(' '+n+' ')>=0||q.replace(/ /g,'')===n.replace(/ /g,'');
+  });
 }
 function trendSeries(base,yoy,seed){
   var start=base/(1+(+yoy||0)/100),out=[],i,sv=0,s=String(seed||'x');
@@ -6171,7 +6201,7 @@ function trendSeries(base,yoy,seed){
 }
 function ctxP(){var o={};defP(o);var D=wfData('rent');return (D&&D.P)?D.P:o.P}
 function monthLabels(){var out=[],i;for(i=11;i>=0;i--){var d=new Date(Date.now()-i*30*864e5);out.push(dt(d.getTime()))}return out}
-function hoodChipsAct(prefix){return HOODS.slice(0,6).map(function(h){return {l:h.n,a:'data-cq="'+prefix+' '+h.n+'"'}})}
+function hoodChipsAct(prefix){return HOODS.map(function(h){return {l:h.n,a:'data-cq="'+prefix+' '+h.n+'"'}})}
 /* ── حالت «در حال بررسی» — فقط برای ترکیب واقعی نتیجه؛ بدون انیمیشن تزئینی ── */
 function rThink(label,fn){
   HIST.push({r:'bot',h:'<span class="typing"><span class="dots"><i></i><i></i><i></i></span>'+esc(label)+'</span>',proc:true});
@@ -6205,6 +6235,9 @@ RINT.topicsHTML=function(){
 };
 RINT.route=function(t){
   var q=normFa(t),raw=String(t||'');
+  if(CTX.pending==='market'&&HOODS.some(function(h){return normFa(h.n)===q})){
+    RINT.scMarket(q);return true;
+  }
   /* احوال‌پرسی */
   if(/^سلام/.test(q)||/^(درود|هی|hello|hi)/.test(q)){RINT.scGreet();return true}
   if(/ممنون|مرسی|سپاس|متشکر/.test(q)){botC('خواهش می‌کنم! کار دیگری هم دارید؟'+RINT.topicsHTML(),null);return true}
@@ -6315,6 +6348,18 @@ RINT.scExplain=function(q){
   }
   return false;
 };
+RINT.marketActions=function(h,rentMode){
+  var other=HOODS.find(function(x){return x.id!==h.id});
+  return '<div class="market-links">'+rcNote('قیمت پیشنهادی آگهی‌ها، نه معاملهٔ قطعی')+rcActs(rentMode?[
+    {l:'شروع فلوی اجاره',a:'data-cf="rent"',p:1},
+    {l:'بازار خرید این محله',a:'data-cq="بازار خرید '+h.n+'"'},
+    {l:'توزیع آگهی‌ها',a:'data-cq="توزیع آگهی‌های '+h.n+'"'}
+  ]:[
+    {l:'مقایسه با محلهٔ دیگر',a:'data-cq="مقایسه '+h.n+' و '+other.n+'"',p:1},
+    {l:'شروع فلوی خرید',a:'data-cf="buy"'},
+    {l:'امتیاز محله‌ها برای من',a:'data-cq="امتیاز محله‌ها برای من"'}
+  ])+'</div>';
+};
 RINT.scMarket=function(q){
   var hs=hoodsIn(q),h=null;
   if(hs.length===1)h=hs[0];
@@ -6331,24 +6376,8 @@ RINT.scMarket=function(q){
   CTX.hood=h.id;CTX.pending=null;CTX.lastIntent='market';
   var rentMode=/اجاره|رهن/.test(q);
   rThink('در حال مرور دادهٔ بازار «'+h.n+'»…',function(){
-    var m=h.mkt;
-    if(rentMode){
-      botC('بازار اجارهٔ «'+esc(h.n)+'» — نمایش تصویری:'+
-      E27.marketHTML({h:h.id,mode:'rent',period:12})+
-      rcActs([
-        {l:'شروع فلوی اجاره',a:'data-cf="rent"',p:1},
-        {l:'بازار خرید این محله',a:'data-cq="بازار خرید '+h.n+'"'},
-        {l:'توزیع آگهی‌ها',a:'data-cq="توزیع آگهی‌های '+h.n+'"'}
-      ]),null);
-    }else{
-      botC('بازار «'+esc(h.n)+'» — قیمت پیشنهادی آگهی‌ها، نه معاملهٔ قطعی:'+
-      E27.marketHTML({h:h.id,mode:'buy',period:12})+
-      rcActs([
-        {l:'مقایسه با محلهٔ دیگر',a:'data-cq="مقایسه '+h.n+' و پونک"',p:1},
-        {l:'شروع فلوی خرید',a:'data-cf="buy"'},
-        {l:'امتیاز محله‌ها برای من',a:'data-cq="امتیاز محله‌ها"'}
-      ]),null);
-    }
+    botC('<div class="market-chat">'+E27.marketHTML({h:h.id,mode:rentMode?'rent':'buy',period:12})+
+      RINT.marketActions(h,rentMode)+'</div>',null);
   });
 };
 RINT.scScores=function(){
@@ -8179,7 +8208,7 @@ E27.reqModal=function(cat,f){
     h+='<div class="tblwrap"><table class="tbl"><thead><tr><th>عنوان</th><th>وضعیت</th><th>تاریخ</th><th><span class="sr">اقدام</span></th></tr></thead><tbody>';
     list.slice(0,20).forEach(function(r2){
       var rw=r2.wf&&wfOf(r2.wf);
-      h+='<tr><td>'+esc(r2.title)+'</td><td>'+stB(r2.status)+'</td><td>'+dt(r2.t)+'</td><td><div class="fs-actions"><button class="btn btn-xs" data-act="reqDetail" data-id="'+r2.id+'">جزئیات</button>'+(rw&&!rw.cancelled?'<button class="btn btn-xs" data-act="resume" data-m="'+qesc(rw.m)+'" data-wf="'+qesc(rw.id)+'">ادامه در گفت‌وگو</button>':'')+'</div></td></tr>';
+      h+='<tr><td>'+esc(r2.title)+'</td><td>'+stB(r2.status)+'</td><td>'+dt(r2.t)+'</td><td><div class="fs-actions"><button class="btn btn-xs" data-act="reqDetail" data-id="'+r2.id+'">جزئیات</button>'+(rw&&!rw.cancelled&&!rw.done?'<button class="btn btn-xs" data-act="resume" data-m="'+qesc(rw.m)+'" data-wf="'+qesc(rw.id)+'">ادامه در گفت‌وگو</button>':'')+'</div></td></tr>';
     });
     h+='</tbody></table></div>';
   }
@@ -8945,6 +8974,7 @@ ACT.paySubmit=function(el){
     if(!ctx)return;
     amt=+PAYM.amt;
     title=ctx.title;
+    var total=amt+Math.round(amt*0.005);
     if(mode==='invr'){
       cb=function(){
         var cnt=Math.floor(amt/13200000);
@@ -8959,13 +8989,13 @@ ACT.paySubmit=function(el){
         var tok=Math.round(amt/ctx.rate);
         if(tok<1){toast('کافی نیست');return}
         earn(tok,'sub',ctx.title);
-        if(ctx.kind==='pack'){S.sub={name:ctx.packName||ctx.title.replace('بستهٔ ',''),tokens:tok,at:Date.now(),price:amt}}
-        addReq('sub','پرداخت',ctx.title+' — '+fa(tok,0),'کامل شد',rial(amt));
+        if(ctx.kind==='pack'){S.sub={name:ctx.packName||ctx.title.replace('بستهٔ ',''),tokens:tok,at:Date.now(),price:total}}
+        addReq('sub','پرداخت',ctx.title+' — '+fa(tok,0),'کامل شد',rial(total));
         save();renderCurrent();
       };
     }
   }
-  openGateway(amt,title,cb);
+  openGateway(mode==='sub'?total:amt,title,cb);
 };
 ACT.gwPay=function(){
   var c=document.getElementById('gw-card'),ex=document.getElementById('gw-exp'),cv=document.getElementById('gw-cvv');
@@ -12900,8 +12930,22 @@ try{if(!S.reminders)S.reminders=[]}catch(e){if(typeof MahalinoDiagnostics!=='und
 E25.usr=function(raw){if(!E21.chipUsr)usrC(raw)}; /* نمایش پیام کاربر — الگوی E23.usr */
 E25.DAY=864e5;
 /* تفاضل روزِ تقویمی — هم‌ساز با E21.iso (تاریخ‌ها به شکل UTC ذخیره می‌شوند)؛ بدون خطای منطقهٔ زمانی */
-E25.mid=function(iso){var m=String(iso==null?'':iso).match(/^(\d{4})-(\d{2})-(\d{2})/);return m?Date.UTC(+m[1],+m[2]-1,+m[3]):null};
-E25.todayIso=function(){try{return new Date().toISOString().slice(0,10)}catch(e){if(typeof MahalinoDiagnostics!=='undefined')MahalinoDiagnostics.record('legacy/trust-productivity.js:29',e,'caught');return null}};
+E25.mid=function(iso){
+  if(typeof iso==='number'){var d=new Date(iso);return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())}
+  var m=String(iso==null?'':iso).match(/^(\d{4})-(\d{2})-(\d{2})/);return m?Date.UTC(+m[1],+m[2]-1,+m[3]):null};
+E25.todayIso=function(){try{return E25.localDate(new Date())}catch(e){if(typeof MahalinoDiagnostics!=='undefined')MahalinoDiagnostics.record('legacy/trust-productivity.js:29',e,'caught');return null}};
+E25.localDate=function(d){
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+};
+E25.reminderDate=function(text){
+  var d=new Date(),offset=/پس.?فردا/.test(text)?2:/فردا/.test(text)?1:/جمعه/.test(text)?(5-d.getDay()+7)%7||7:/امروز/.test(text)?0:null;
+  if(offset!==null){
+    d.setDate(d.getDate()+offset);
+    return E25.localDate(d);
+  }
+  var iso=E21.dateFromText(text);
+  return iso&&E25.localDate(new Date(iso+'T00:00:00'))===iso?iso:null;
+};
 E25.daysLeft=function(iso){
   var a=E25.mid(iso),b=E25.mid(E25.todayIso());
   if(a===null||b===null)return null;
@@ -13064,17 +13108,16 @@ E25.remFlow=function(nn,tt){
     E25.rem.title=tt.replace(/\s+/g,' ').slice(0,60);
     E25.rem.stage='due';
     botC('سررسید چه روزی است؟'+rcActs([
-      {l:'امروز',a:'data-cba="remDue25" data-v="امروز"'},
       {l:'فردا',a:'data-cba="remDue25" data-v="فردا"',p:1},
       {l:'پس‌فردا',a:'data-cba="remDue25" data-v="پس‌فردا"'},
       {l:'جمعه',a:'data-cba="remDue25" data-v="جمعه"'}
-    ])+rcNote('یا تاریخ را تایپ کنید: امروز/فردا/پس‌فردا/جمعه، یا شکل 2026-11-10.'),null);
+    ])+rcNote('یا یک تاریخ آینده به شکل سال-ماه-روز بنویسید. یادآور در آغاز آن روز ثبت می‌شود.'),null);
     return true;
   }
   if(E25.rem.stage==='due'){
     E25.usr(tt);
-    var d=E21.dateFromText(nn)||E21.dateFromText(tt); /* امروز/فردا/پس‌فردا/جمعه + ISO — بازاستفاده از E21 */
-    if(!d){botC('تاریخ را متوجه نشدم؛ امروز/فردا/پس‌فردا/جمعه یا تاریخ به شکل 2026-11-10 بنویسید — یا «انصراف».',null);return true}
+    var d=E25.reminderDate(nn);
+    if(!d){botC('تاریخ معتبر وارد کنید. می‌توانید «فردا»، «پس‌فردا»، «جمعه» یا «انصراف» بنویسید.',null);return true}
     E25.rem.due=d;E25.rem.stage='amt';
     E25.remAskAmt();
     return true;
@@ -13092,7 +13135,7 @@ E25.remFlow=function(nn,tt){
     E25.rem.stage='confirm';
     botC('این یادآور ثبت شود؟'+rcConfirm([
       {l:'عنوان',v:esc(E25.rem.title)},
-      {l:'سررسید',v:esc(faDate(E25.rem.due))+' — '+esc(E25.daysLabel(E25.rem.due))},
+      {l:'سررسید',v:esc(faDate(E25.rem.due+'T00:00:00'))+' — '+esc(E25.daysLabel(E25.rem.due))},
       {l:'مبلغ',v:E25.rem.amt?rial(E25.rem.amt):'—'}
     ],[{l:'ثبت یادآور',a:'data-cba="remSave25"',p:1}]),null);
     return true;
@@ -13122,7 +13165,7 @@ CBACT.remAdd25=function(el){
 CBACT.remDue25=function(el){
   if(E25.rem.stage!=='due')return;
   usrC((el.textContent||'').replace(/^\s+|\s+$/g,''));
-  var d=E21.dateFromText(el.getAttribute('data-v')||'');
+  var d=E25.reminderDate(el.getAttribute('data-v')||'');
   if(!d){botC('تاریخ خوانده نشد؛ دوباره بگویید.',null);return}
   E25.rem.due=d;E25.rem.stage='amt';
   E25.remAskAmt();
@@ -13405,6 +13448,8 @@ CBACT.mktCtl=function(el){
   var box=el.closest('.mkti');if(!box)return;
   var k=el.getAttribute('data-k'),v=el.getAttribute('data-v');
   if(k)box.setAttribute('data-'+k,v);
+  var panel=box.closest('.market-chat'),links=panel&&panel.querySelector('.market-links');
+  if(links)links.outerHTML=RINT.marketActions(findH(box.getAttribute('data-h')),box.getAttribute('data-mode')==='rent');
   box.outerHTML=E27.marketHTML({h:box.getAttribute('data-h'),mode:box.getAttribute('data-mode'),period:+box.getAttribute('data-period')||12});
 };
 CBACT.mktMore=function(el){
@@ -13672,7 +13717,7 @@ E28.welcomeSuggestions=function(){
     {l:'شروع خرید',a:'data-cf="buy"'},
     {l:'بازار محله‌ها',a:'data-cq="بازار محله‌ها"'},
     {l:'مقایسهٔ محله‌ها',a:'data-cq="مقایسه سعادت‌آباد و پونک"'},
-    {l:'نقشه',a:'data-view="map"'},
+    {l:'نقشه',a:'data-cba="e34ChatMap"'},
     {l:'درخواست‌های من',a:'data-act="reqModal"'},
     {l:'ثبت قرارداد',a:'data-cq="ثبت قرارداد"'},
     {l:'فسخ قرارداد',a:'data-cq="فسخ قرارداد"'},
@@ -13689,7 +13734,7 @@ E28.discoverChips=function(){
     ['شروع اجاره','data-cf="rent"',1],['شروع خرید','data-cf="buy"'],['اقامتگاه','data-cf="stay"']
   ])+
   g('بازار و تحلیل',[
-    ['بازار محله‌ها','data-cq="بازار محله‌ها"'],['مقایسهٔ محله‌ها','data-cq="مقایسه سعادت‌آباد و پونک"'],['نقشه','data-view="map"']
+    ['بازار محله‌ها','data-cq="بازار محله‌ها"'],['مقایسهٔ محله‌ها','data-cq="مقایسه سعادت‌آباد و پونک"'],['نقشه','data-cba="e34ChatMap"']
   ])+
   g('قرارداد و امور',[
     ['ثبت قرارداد','data-cq="ثبت قرارداد"'],['فسخ قرارداد','data-cq="فسخ قرارداد"'],['درخواست‌های من','data-act="reqModal"']
@@ -16165,7 +16210,8 @@ E30.pay=(function(){
     set('declined');
     clear();
     invalidateOthers(payId);
-    if(!silent){usrC('انصراف از پرداخت');botC('انجام نشد — هیچ کلیدی کسر نشد. هر وقت خواستید دوباره درخواست کنید.',null)}
+    if(!silent){usrC('انصراف از پرداخت');botC('انجام نشد — هیچ کلیدی کسر نشد. هر وقت خواستید دوباره درخواست کنید.'+
+      (s.key==='valuation'?'<div class="qr"><button data-cba="e33Service" data-service="valuation">تخمین دوبارهٔ ارزش ملک</button></div>':''),null)}
   }
 
   /* refund path (failure after payment) */
@@ -16607,7 +16653,7 @@ E30.disc=(function(){
       var commuteImportant=!/مهم نیست|اهمیت ندارد|نزدیکی.*نمی ?خوام/.test(nt);
       if(getF('work_commute')!==commuteImportant){setF('work_commute',commuteImportant,{src:src});found++}
     }
-    if((financialFlow==='invest'||COL.wf==='invest')&&/وام|تسهیلات/.test(nt)){setF('invest_loan_context',!/بدون وام|وام نمی|وام ندار|وام لازم نیست/.test(nt),{src:src});found++}
+    if((financialFlow==='invest'||COL.wf==='invest')&&/(?:^|[^آ-ی])(?:وام|تسهیلات)(?=$|[^آ-ی])/.test(nt)){setF('invest_loan_context',!/بدون (?:وام|تسهیلات)|(?:وام|تسهیلات) (?:نمی|ندار|لازم نیست)/.test(nt),{src:src});found++}
     if(/مهاجرت/.test(nt)&&!getF('migrating')){setF('migrating','yes',{src:src});found++}
     /* rooms / m2 / age — word-numbers included («دو خواب») */
     var WN={'یک':1,'یک ':1,'دو':2,'سه':3,'چهار':4,'پنج':5};
@@ -17183,9 +17229,19 @@ E30.disc=(function(){
         var asset=/زمین|land/.test(nt)?'land':/تجاری|مغازه|commercial/.test(nt)?'commercial':/ساخت|پروژه|development/.test(nt)?'development':/مسکونی|آپارتمان|residential/.test(nt)?'residential':null;
         if(!asset)return {ok:false};setF(id,asset,{src:'answer'});return {ok:true};
       }
+      case 'invest_loan_context':{
+        var no=/^(?:نه|خیر|بدون وام|وام ندارم|وام نمی خواهم|وام نمی خوام)$/.test(nt.trim());
+        if(!no&&!/^(?:بله|آره|اره|وام دارم|با وام)$/.test(nt.trim()))return {ok:false};
+        setF(id,!no,{src:'answer'});
+        if((no&&getF('invest_financing')==='mixed')||(!no&&getF('invest_financing')==='cash'))markUnknown('invest_financing');
+        return {ok:true};
+      }
       case 'invest_financing':{
         var finance=/بدون وام|شخصی|cash/.test(nt)?'cash':/وام|تسهیلات|mixed/.test(nt)?'mixed':/نمی ?دانم|مشخص نیست|unknown/.test(nt)?'unknown':null;
-        if(!finance)return {ok:false};setF(id,finance,{src:'answer'});return {ok:true};
+        if(!finance)return {ok:false};
+        setF(id,finance,{src:'answer'});
+        if(finance!=='unknown')setF('invest_loan_context',finance==='mixed',{src:'answer'});
+        return {ok:true};
       }
       case 'invest_management':{
         var management=/زمان ندارم|وقت ندارم|none/.test(nt)?'none':/مدیر|مشاور|delegate/.test(nt)?'delegate':/خودم|شخصا|self/.test(nt)?'self':null;
@@ -17304,8 +17360,8 @@ E30.disc=(function(){
         return {ok:false};
       }
       case 'invest_risk':{
-        if(/بی ?ریسک|کم |محافظه/.test(nt)){setF('invest_risk','کم',{src:'answer'});return {ok:true}}
-        if(/بالاست|زیاد|قبول/.test(nt)){setF('invest_risk','بالا',{src:'answer'});return {ok:true}}
+        if(/قبول ندارم|نمی ?پذیرم|تحمل ندارم|نمی ?کنم|بی ?ریسک|محافظه|(?:^| )کم(?:$| )/.test(nt)){setF('invest_risk','کم',{src:'answer'});return {ok:true}}
+        if(/بالا|زیاد|قبول دارم|می ?پذیرم/.test(nt)){setF('invest_risk','بالا',{src:'answer'});return {ok:true}}
         if(/متوسط|وسط/.test(nt)){setF('invest_risk','متوسط',{src:'answer'});return {ok:true}}
         return {ok:false};
       }
@@ -17693,7 +17749,7 @@ E30.disc=(function(){
         return true;
       }
       if(wf==='invest'){
-        ceStart('invp');
+        ceStart('invp',true);
         var D4=wd('invp').data;
         var ob=getF('invest_objective');if(ob)D4.objective=ob;
         var cap=getF('invest_capital');if(cap&&cap.v)D4.cap=cap.v[1];
@@ -18318,6 +18374,7 @@ E30.flows=(function(){
         var ix=/^\d+$/.test(String(v))?Number(v):supIndexFromText(v);
         if(!Number.isInteger(ix)||ix<0||!SUPS[ix])return 'ERR';
         if(!D.orders)D.orders=[];
+        if(D.orders.some(function(order){return order.i===ix&&order.status==='draft_internal'}))return null;
         D.orders.push({i:ix,q:'نیازمند تعیین مقدار',d:'نیازمند توافق زمان تحویل',status:'draft_internal'});
         addReq('build','تأمین','پیش‌درخواست '+SUPS[ix].t,'پیش‌نویس داخلی','مقدار و زمان تحویل هنوز توافق نشده است');save();return null;
       };
@@ -18332,7 +18389,11 @@ E30.flows=(function(){
       var booking=stayStep('book'),book=booking.acts.b,checkin=stayStep('chk'),arrive=checkin.acts.c,review=stayStep('revt'),writeReview=review.set;
       booking.acts.b=function(D){
         if(!SLIST.some(function(s){return s.id===D.stay})||!Number.isInteger(D.nights)||D.nights<1||D.nights>90){botC('اقامتگاه و تعداد شب معتبر انتخاب نشده است؛ رزرو و پرداخت انجام نشد.',null);return}
-        if(D.code){botC('این رزرو قبلاً ثبت شده است؛ پرداخت تکراری انجام نشد.',null);return}
+        if(D.code){
+          botC('این رزرو قبلاً ثبت شده است؛ پرداخت تکراری انجام نشد.',null);
+          if(!D.checked){CE.hist=[];CE.i=SCRIPTS.stay.indexOf(checkin);CE.li=0;ceStep()}
+          return;
+        }
         return book(D);
       };
       booking.acts.b.e30PaidDelegate=book;
@@ -19396,10 +19457,18 @@ E30.uiTidyInit=function(){
   if(E25&&typeof E25.remDoSave==='function'){
     var legacySave=E25.remDoSave;
     E25.remDoSave=function(){
-      if(E25.rem&&!(Number(E25.rem.due)>Date.now())){
-        botC('برای یادآور باید زمان آینده انتخاب شود؛ لطفاً تاریخ جدید بگویید.',null);
+      var r=E25.rem;
+      if(!r||r.stage!=='confirm')return false;
+      var dateOnly=/^\d{4}-\d{2}-\d{2}$/.test(r.due);
+      var ts=dateOnly?Date.parse(r.due+'T00:00:00'):Number(r.due);
+      if(!Number.isFinite(ts)||ts<=Date.now()||(dateOnly&&localStamp(ts).slice(0,10)!==r.due)){
+        r.stage='due';r.due=null;
+        botC('تاریخ معتبر و آینده را وارد کنید یا «انصراف» بفرستید.'+
+          '<div class="qr"><button data-cba="remDue25" data-v="فردا">فردا</button>'+
+          '<button data-cba="remDue25" data-v="پس‌فردا">پس‌فردا</button></div>',null);
         return false;
       }
+      r.due=ts;
       return legacySave.apply(this,arguments);
     };
   }
@@ -19850,7 +19919,10 @@ E30.guide=(function(){
     if(E30.discAPI.active())return E30.discAPI.resumePrompt();
     var work=saved.activeId&&(S.wfs||[]).filter(function(w){return w.id===saved.activeId})[0];
     var pendingReview=CE.f==='stay'&&['rev','revt'].indexOf((SCRIPTS.stay[CE.i]||{}).id)>=0&&work&&work.data&&!work.data.reviewSubmitted;
-    if(work&&work.done&&!pendingReview){CE.f=null;botC('کار قبلی به پایان رسیده است؛ وضعیت و اطلاعات ذخیره‌شدهٔ آن حفظ شده‌اند.',null);return true}
+    var savedStep=CE.f==='rent'&&SCRIPTS.rent[CE.i];
+    var pendingTermination=work&&savedStep&&['termq','treason','tdate','tmin','totp','tai','tpay'].indexOf(savedStep.id)>=0&&
+      work.data&&rentalTarget(work.data.code)===work&&!(work.data.term&&work.data.term.paid);
+    if(work&&work.done&&!pendingReview&&!pendingTermination){CE.f=null;botC('کار قبلی به پایان رسیده است؛ وضعیت و اطلاعات ذخیره‌شدهٔ آن حفظ شده‌اند.',null);return true}
     if(CE.f)ceStep();else botC('به کار قبلی برگشتید؛ اطلاعات گفت‌وگو حفظ شده است.',null);
     return true;
   }
@@ -19918,7 +19990,10 @@ E30.guide=(function(){
     if(['valuation','termination','services','guaranteed'].indexOf(a)>=0||a.indexOf('flow:')===0)suspend();
     if(a==='compare'){compare(t);return true}
     if(a==='sample'){sample();return true}
-    if(a==='map'){E30.chatMap({hood:E30.discAPI.getF('hood')||undefined});return true}
+    if(a==='map'){
+      if(CE.f==='gate'){CE.f=null;CE.i=0;CE.li=0;CE.hist=[]}
+      E30.chatMap({hood:E30.discAPI.getF('hood')||undefined});return true;
+    }
     if(a==='valuation'){CBACT.e30ValOpen();return true}
     if(a==='contracts'){CBACT.e30ContractList();return true}
     if(a==='contract-start'||a==='contract-buy'){
@@ -19989,6 +20064,7 @@ E30.guide=(function(){
       var r=BY_ID[id];if(!r||!can(r,true))return false;
       closeModal();assistant();return beginService(r,r.prompt);
     }
+    CBACT.e34ChatMap=function(){return selectService('map')};
     CBACT.e33Service=function(el){return selectService(el.getAttribute('data-service'))};
     CBACT.e33BuildProject=function(el){var w=wfOf(el.getAttribute('data-wf'));if(!w||w.m!=='mkt'||w.cancelled){toast('پروژه در دسترس نیست');return false}wfSet('mkt',w.id);if(!activeBuildProject()){buildEntry();return false}return selectService('build')};
     CBACT.e33SaveDraft=function(el){
@@ -20044,6 +20120,12 @@ E30.guide=(function(){
       var m=wfModOfCat(el.getAttribute('data-m')),id=el.getAttribute('data-wf'),w=id?wfOf(id):wf(m);
       if(!w||w.m!==m||w.cancelled){toast('این فلو در دسترس نیست');return false}
       closeModal();assistant();archiveContract();suspend();wfSet(m,w.id);
+      if(m==='rent'&&w.data.code&&(S.contracts||[]).some(function(c){
+        return c.code===w.data.code&&c.status==='terminated'&&(!c.wfId||c.wfId===w.id);
+      })){
+        botC('قرارداد '+esc(w.data.code)+' فسخ شده است.<div class="qr"><button data-cba="e30ContractList">فهرست قراردادها</button></div>',null);
+        return true;
+      }
       if(w.data.standaloneContract){E28.ctrStart(m);return true}
       if(w.done){botC('این خدمت کامل شده است.',null);return true}
       if(!SCRIPTS[m]){legacyResume(w);return true}
@@ -20119,7 +20201,9 @@ E30.guide=(function(){
     CBACT.e31TermGuide=function(el){var code=el.getAttribute('data-code');if(code)return E29.termAI(code)};
     function startTermination(work,code){
       if(!work){botC('قرارداد انتخابی دیگر شرایط شروع فسخ را ندارد؛ فهرست را دوباره بررسی کنید.',null);return false}
-      closeModal();assistant();archiveContract();suspend();wfSet('rent',work.id);
+      closeModal();assistant();archiveContract();
+      if(CE.f!=='rent'||S.active.rent!==work.id)suspend();
+      wfSet('rent',work.id);
       var term=work.data.term,step=!term?'termq':term.ai?'tpay':term.ok?'tai':term.rid?'totp':!term.reason?'treason':!term.date?'tdate':'tmin';
       CE.f='rent';CE.i=SCRIPTS.rent.findIndex(function(s){return s.id===step});CE.li=0;CE.hist=[];
       usrC('شروع بررسی فسخ قرارداد '+code);ceStep();return true;
@@ -20141,6 +20225,7 @@ E30.guide=(function(){
     var entryVal=ceVal,entryStart=ceStart,entryStep=ceStep;
     function buildUnavailable(){buildEntry()}
     ceVal=function(v){
+      if(v==='F:chatmap'||v==='F:dashx')return selectService('map');
       var step=/^F:step:(\w+)$/.exec(String(v));
       if(step&&routeFor[step[1]])return resumeWork({getAttribute:function(k){return k==='data-m'?step[1]:null}});
       var m=/^F:(rent|buy|sell|invp|lndl)$/.exec(String(v));
@@ -20796,7 +20881,7 @@ E30.init=function(){
       var cs=S.contracts||[];
       if(!cs.length){botC('هنوز قراردادی ثبت نشده است. برای ساخت قرارداد اجاره از همین گفت‌وگو شروع کنید.<div class="qr"><button data-cba="e30StartRent">آغاز اجاره و قرارداد</button></div>',null);return}
       var h='<b>قراردادهای ذخیره‌شدهٔ این مرورگر</b><div class="sect">'+cs.slice(0,15).map(function(c){
-        return '<div class="kv"><span>'+esc(c.title||c.code||'قرارداد')+'</span><b>'+esc(c.status||'نامشخص')+'</b></div>';
+        return '<div class="kv"><span>'+esc(c.title||c.code||'قرارداد')+'</span><b>'+esc(c.status==='terminated'?'فسخ‌شده':(c.status||'نامشخص'))+'</b></div>';
       }).join('')+'</div><p class="note">صرف نمایش این فهرست به معنی تأیید هویت یا اعتبار حقوقی قرارداد نیست.</p>';
       botC(h,null);
     };

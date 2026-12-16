@@ -147,7 +147,7 @@ E27.reqModal=function(cat,f){
     h+='<div class="tblwrap"><table class="tbl"><thead><tr><th>عنوان</th><th>وضعیت</th><th>تاریخ</th><th><span class="sr">اقدام</span></th></tr></thead><tbody>';
     list.slice(0,20).forEach(function(r2){
       var rw=r2.wf&&wfOf(r2.wf);
-      h+='<tr><td>'+esc(r2.title)+'</td><td>'+stB(r2.status)+'</td><td>'+dt(r2.t)+'</td><td><div class="fs-actions"><button class="btn btn-xs" data-act="reqDetail" data-id="'+r2.id+'">جزئیات</button>'+(rw&&!rw.cancelled?'<button class="btn btn-xs" data-act="resume" data-m="'+qesc(rw.m)+'" data-wf="'+qesc(rw.id)+'">ادامه در گفت‌وگو</button>':'')+'</div></td></tr>';
+      h+='<tr><td>'+esc(r2.title)+'</td><td>'+stB(r2.status)+'</td><td>'+dt(r2.t)+'</td><td><div class="fs-actions"><button class="btn btn-xs" data-act="reqDetail" data-id="'+r2.id+'">جزئیات</button>'+(rw&&!rw.cancelled&&!rw.done?'<button class="btn btn-xs" data-act="resume" data-m="'+qesc(rw.m)+'" data-wf="'+qesc(rw.id)+'">ادامه در گفت‌وگو</button>':'')+'</div></td></tr>';
     });
     h+='</tbody></table></div>';
   }
@@ -913,6 +913,7 @@ ACT.paySubmit=function(el){
     if(!ctx)return;
     amt=+PAYM.amt;
     title=ctx.title;
+    var total=amt+Math.round(amt*0.005);
     if(mode==='invr'){
       cb=function(){
         var cnt=Math.floor(amt/13200000);
@@ -927,13 +928,13 @@ ACT.paySubmit=function(el){
         var tok=Math.round(amt/ctx.rate);
         if(tok<1){toast('کافی نیست');return}
         earn(tok,'sub',ctx.title);
-        if(ctx.kind==='pack'){S.sub={name:ctx.packName||ctx.title.replace('بستهٔ ',''),tokens:tok,at:Date.now(),price:amt}}
-        addReq('sub','پرداخت',ctx.title+' — '+fa(tok,0),'کامل شد',rial(amt));
+        if(ctx.kind==='pack'){S.sub={name:ctx.packName||ctx.title.replace('بستهٔ ',''),tokens:tok,at:Date.now(),price:total}}
+        addReq('sub','پرداخت',ctx.title+' — '+fa(tok,0),'کامل شد',rial(total));
         save();renderCurrent();
       };
     }
   }
-  openGateway(amt,title,cb);
+  openGateway(mode==='sub'?total:amt,title,cb);
 };
 ACT.gwPay=function(){
   var c=document.getElementById('gw-card'),ex=document.getElementById('gw-exp'),cv=document.getElementById('gw-cvv');

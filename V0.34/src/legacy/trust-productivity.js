@@ -25,8 +25,22 @@ try{if(!S.reminders)S.reminders=[]}catch(e){if(typeof MahalinoDiagnostics!=='und
 E25.usr=function(raw){if(!E21.chipUsr)usrC(raw)}; /* نمایش پیام کاربر — الگوی E23.usr */
 E25.DAY=864e5;
 /* تفاضل روزِ تقویمی — هم‌ساز با E21.iso (تاریخ‌ها به شکل UTC ذخیره می‌شوند)؛ بدون خطای منطقهٔ زمانی */
-E25.mid=function(iso){var m=String(iso==null?'':iso).match(/^(\d{4})-(\d{2})-(\d{2})/);return m?Date.UTC(+m[1],+m[2]-1,+m[3]):null};
-E25.todayIso=function(){try{return new Date().toISOString().slice(0,10)}catch(e){if(typeof MahalinoDiagnostics!=='undefined')MahalinoDiagnostics.record('legacy/trust-productivity.js:29',e,'caught');return null}};
+E25.mid=function(iso){
+  if(typeof iso==='number'){var d=new Date(iso);return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())}
+  var m=String(iso==null?'':iso).match(/^(\d{4})-(\d{2})-(\d{2})/);return m?Date.UTC(+m[1],+m[2]-1,+m[3]):null};
+E25.todayIso=function(){try{return E25.localDate(new Date())}catch(e){if(typeof MahalinoDiagnostics!=='undefined')MahalinoDiagnostics.record('legacy/trust-productivity.js:29',e,'caught');return null}};
+E25.localDate=function(d){
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+};
+E25.reminderDate=function(text){
+  var d=new Date(),offset=/پس.?فردا/.test(text)?2:/فردا/.test(text)?1:/جمعه/.test(text)?(5-d.getDay()+7)%7||7:/امروز/.test(text)?0:null;
+  if(offset!==null){
+    d.setDate(d.getDate()+offset);
+    return E25.localDate(d);
+  }
+  var iso=E21.dateFromText(text);
+  return iso&&E25.localDate(new Date(iso+'T00:00:00'))===iso?iso:null;
+};
 E25.daysLeft=function(iso){
   var a=E25.mid(iso),b=E25.mid(E25.todayIso());
   if(a===null||b===null)return null;
@@ -189,17 +203,16 @@ E25.remFlow=function(nn,tt){
     E25.rem.title=tt.replace(/\s+/g,' ').slice(0,60);
     E25.rem.stage='due';
     botC('سررسید چه روزی است؟'+rcActs([
-      {l:'امروز',a:'data-cba="remDue25" data-v="امروز"'},
       {l:'فردا',a:'data-cba="remDue25" data-v="فردا"',p:1},
       {l:'پس‌فردا',a:'data-cba="remDue25" data-v="پس‌فردا"'},
       {l:'جمعه',a:'data-cba="remDue25" data-v="جمعه"'}
-    ])+rcNote('یا تاریخ را تایپ کنید: امروز/فردا/پس‌فردا/جمعه، یا شکل 2026-11-10.'),null);
+    ])+rcNote('یا یک تاریخ آینده به شکل سال-ماه-روز بنویسید. یادآور در آغاز آن روز ثبت می‌شود.'),null);
     return true;
   }
   if(E25.rem.stage==='due'){
     E25.usr(tt);
-    var d=E21.dateFromText(nn)||E21.dateFromText(tt); /* امروز/فردا/پس‌فردا/جمعه + ISO — بازاستفاده از E21 */
-    if(!d){botC('تاریخ را متوجه نشدم؛ امروز/فردا/پس‌فردا/جمعه یا تاریخ به شکل 2026-11-10 بنویسید — یا «انصراف».',null);return true}
+    var d=E25.reminderDate(nn);
+    if(!d){botC('تاریخ معتبر وارد کنید. می‌توانید «فردا»، «پس‌فردا»، «جمعه» یا «انصراف» بنویسید.',null);return true}
     E25.rem.due=d;E25.rem.stage='amt';
     E25.remAskAmt();
     return true;
@@ -217,7 +230,7 @@ E25.remFlow=function(nn,tt){
     E25.rem.stage='confirm';
     botC('این یادآور ثبت شود؟'+rcConfirm([
       {l:'عنوان',v:esc(E25.rem.title)},
-      {l:'سررسید',v:esc(faDate(E25.rem.due))+' — '+esc(E25.daysLabel(E25.rem.due))},
+      {l:'سررسید',v:esc(faDate(E25.rem.due+'T00:00:00'))+' — '+esc(E25.daysLabel(E25.rem.due))},
       {l:'مبلغ',v:E25.rem.amt?rial(E25.rem.amt):'—'}
     ],[{l:'ثبت یادآور',a:'data-cba="remSave25"',p:1}]),null);
     return true;
@@ -247,7 +260,7 @@ CBACT.remAdd25=function(el){
 CBACT.remDue25=function(el){
   if(E25.rem.stage!=='due')return;
   usrC((el.textContent||'').replace(/^\s+|\s+$/g,''));
-  var d=E21.dateFromText(el.getAttribute('data-v')||'');
+  var d=E25.reminderDate(el.getAttribute('data-v')||'');
   if(!d){botC('تاریخ خوانده نشد؛ دوباره بگویید.',null);return}
   E25.rem.due=d;E25.rem.stage='amt';
   E25.remAskAmt();

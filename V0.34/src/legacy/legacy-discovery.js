@@ -80,13 +80,12 @@ function rcDonut(title,parts,note){
 }
 /* ── کمکی‌های زمینه ── */
 function hoodsIn(t){
-  var q=normFa(t).replace(/s+/g,''),out=[],i;
-  if(!q)return out;
-  for(i=0;i<HOODS.length;i++){
-    var n=normFa(HOODS[i].n).replace(/s+/g,'');
-    if(q.indexOf(n)>=0||(n.indexOf(q)>=0&&q.length>=3))out.push(HOODS[i]);
-  }
-  return out;
+  var q=normFa(t).replace(/[«»؛:؟?!().]/g,' ').replace(/\s+/g,' ').trim();
+  if(!q)return [];
+  return HOODS.filter(function(h){
+    var n=normFa(h.n);
+    return (' '+q+' ').indexOf(' '+n+' ')>=0||q.replace(/ /g,'')===n.replace(/ /g,'');
+  });
 }
 function trendSeries(base,yoy,seed){
   var start=base/(1+(+yoy||0)/100),out=[],i,sv=0,s=String(seed||'x');
@@ -100,7 +99,7 @@ function trendSeries(base,yoy,seed){
 }
 function ctxP(){var o={};defP(o);var D=wfData('rent');return (D&&D.P)?D.P:o.P}
 function monthLabels(){var out=[],i;for(i=11;i>=0;i--){var d=new Date(Date.now()-i*30*864e5);out.push(dt(d.getTime()))}return out}
-function hoodChipsAct(prefix){return HOODS.slice(0,6).map(function(h){return {l:h.n,a:'data-cq="'+prefix+' '+h.n+'"'}})}
+function hoodChipsAct(prefix){return HOODS.map(function(h){return {l:h.n,a:'data-cq="'+prefix+' '+h.n+'"'}})}
 /* ── حالت «در حال بررسی» — فقط برای ترکیب واقعی نتیجه؛ بدون انیمیشن تزئینی ── */
 function rThink(label,fn){
   HIST.push({r:'bot',h:'<span class="typing"><span class="dots"><i></i><i></i><i></i></span>'+esc(label)+'</span>',proc:true});
@@ -134,6 +133,9 @@ RINT.topicsHTML=function(){
 };
 RINT.route=function(t){
   var q=normFa(t),raw=String(t||'');
+  if(CTX.pending==='market'&&HOODS.some(function(h){return normFa(h.n)===q})){
+    RINT.scMarket(q);return true;
+  }
   /* احوال‌پرسی */
   if(/^سلام/.test(q)||/^(درود|هی|hello|hi)/.test(q)){RINT.scGreet();return true}
   if(/ممنون|مرسی|سپاس|متشکر/.test(q)){botC('خواهش می‌کنم! کار دیگری هم دارید؟'+RINT.topicsHTML(),null);return true}
@@ -244,6 +246,18 @@ RINT.scExplain=function(q){
   }
   return false;
 };
+RINT.marketActions=function(h,rentMode){
+  var other=HOODS.find(function(x){return x.id!==h.id});
+  return '<div class="market-links">'+rcNote('قیمت پیشنهادی آگهی‌ها، نه معاملهٔ قطعی')+rcActs(rentMode?[
+    {l:'شروع فلوی اجاره',a:'data-cf="rent"',p:1},
+    {l:'بازار خرید این محله',a:'data-cq="بازار خرید '+h.n+'"'},
+    {l:'توزیع آگهی‌ها',a:'data-cq="توزیع آگهی‌های '+h.n+'"'}
+  ]:[
+    {l:'مقایسه با محلهٔ دیگر',a:'data-cq="مقایسه '+h.n+' و '+other.n+'"',p:1},
+    {l:'شروع فلوی خرید',a:'data-cf="buy"'},
+    {l:'امتیاز محله‌ها برای من',a:'data-cq="امتیاز محله‌ها برای من"'}
+  ])+'</div>';
+};
 RINT.scMarket=function(q){
   var hs=hoodsIn(q),h=null;
   if(hs.length===1)h=hs[0];
@@ -260,24 +274,8 @@ RINT.scMarket=function(q){
   CTX.hood=h.id;CTX.pending=null;CTX.lastIntent='market';
   var rentMode=/اجاره|رهن/.test(q);
   rThink('در حال مرور دادهٔ بازار «'+h.n+'»…',function(){
-    var m=h.mkt;
-    if(rentMode){
-      botC('بازار اجارهٔ «'+esc(h.n)+'» — نمایش تصویری:'+
-      E27.marketHTML({h:h.id,mode:'rent',period:12})+
-      rcActs([
-        {l:'شروع فلوی اجاره',a:'data-cf="rent"',p:1},
-        {l:'بازار خرید این محله',a:'data-cq="بازار خرید '+h.n+'"'},
-        {l:'توزیع آگهی‌ها',a:'data-cq="توزیع آگهی‌های '+h.n+'"'}
-      ]),null);
-    }else{
-      botC('بازار «'+esc(h.n)+'» — قیمت پیشنهادی آگهی‌ها، نه معاملهٔ قطعی:'+
-      E27.marketHTML({h:h.id,mode:'buy',period:12})+
-      rcActs([
-        {l:'مقایسه با محلهٔ دیگر',a:'data-cq="مقایسه '+h.n+' و پونک"',p:1},
-        {l:'شروع فلوی خرید',a:'data-cf="buy"'},
-        {l:'امتیاز محله‌ها برای من',a:'data-cq="امتیاز محله‌ها"'}
-      ]),null);
-    }
+    botC('<div class="market-chat">'+E27.marketHTML({h:h.id,mode:rentMode?'rent':'buy',period:12})+
+      RINT.marketActions(h,rentMode)+'</div>',null);
   });
 };
 RINT.scScores=function(){

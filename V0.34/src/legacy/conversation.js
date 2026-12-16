@@ -156,7 +156,7 @@ function CHIP5(){return [['۱','1'],['۲','2'],['۳','3'],['۴','4'],['۵','5']]
 function ceEnd(){
   var f=CE.f;CE.f=null;
   var backBtn=null;
-  try{if(f&&MODBY[f]){backBtn=['ادامه در فلو (قدم‌به‌قدم)','F:step:'+f]}}catch(e){if(typeof MahalinoDiagnostics!=='undefined')MahalinoDiagnostics.record('legacy/conversation.js:159',e,'caught');}
+  try{if(f&&MODBY[f]&&wf(f)&&!wf(f).done){backBtn=['ادامه در فلو (قدم‌به‌قدم)','F:step:'+f]}}catch(e){if(typeof MahalinoDiagnostics!=='undefined')MahalinoDiagnostics.record('legacy/conversation.js:159',e,'caught');}
   var chips=[['منوی اصلی','!menu'],['درخواست‌های من','F:reqs']];
   if(backBtn){chips.unshift(backBtn)}
   botC('<b>فلوی '+((f&&MODBY[f])?MODBY[f].t:'گفت‌وگو')+' تکمیل شد و در داشبورد ثبت گردید.</b>',chips);
@@ -208,6 +208,7 @@ function ceVal(v){
       else{botC(pm.msg);return}
     }else{v=String(pm.value);note=pm.note}
   }else if(st.count){
+    if(CE.f==='stay'&&/[-−–—]|منفی/.test(v0)){botC(st.err||'عدد مثبت وارد کنید.',st.chips?st.chips(D):null);return}
     var pc=parseCountFA(v0);
     if(!pc.ok){botC(pc.msg);return}
     v=String(pc.value);
@@ -252,7 +253,9 @@ function ceSend(t){
   if(CE.f){
     var stc=(SCRIPTS[CE.f]||{})[CE.i];
     if(stc&&stc.chips){
-      var mc=matchChipText(t,stc.chips(wd(CE.f).data));
+      // Chip text normalization removes punctuation, including a numeric minus.
+      var signedCount=stc.count&&/[-−–—]|منفی/.test(t);
+      var mc=!signedCount&&matchChipText(t,stc.chips(wd(CE.f).data));
       var numericStep=!!(stc.money||stc.count||stc.range||stc.moneyRange||stc.kind==='num');
       if(mc&&(mc.exact||(!numericStep&&stc.kind!=='text'))){usrC(t);ceVal(mc.value);return}
     }
@@ -367,7 +370,7 @@ SCRIPTS.gate=[
  chips:function(){return [[' الان مشخص می‌کنم','!pnow'],[' بعداً','!pskip']]},
  acts:{pnow:function(){CE.i=1;ceStep()},pskip:function(){CE.i=1;ceStep()}}},
 {id:'menu',q:'عالی! چه کاری می‌خواهید انجام دهید؟<br><small>کل فلو را می‌توانید همین‌جا گفت‌وگو‌محور انجام دهید.</small>',
- chips:function(){return [[' اجاره','F:rent'],[' خرید','F:buy'],[' سرمایه‌گذاری','F:invp'],[' پروژه‌ها','F:mkt'],[' اقامتگاه','F:stay'],['نقشه','F:dashx'],[' راهنما','!help']]}}
+ chips:function(){return [[' اجاره','F:rent'],[' خرید','F:buy'],[' سرمایه‌گذاری','F:invp'],[' پروژه‌ها','F:mkt'],[' اقامتگاه','F:stay'],['نقشه','F:chatmap'],[' راهنما','!help']]}}
 ];
 SCRIPTS.rent=[
 {id:'dep',money:true,q:' <b>مبلغ ودیعهٔ شما</b> چقدر است؟ (تومان — عدد دقیق وارد کنید)',kind:'num',
@@ -751,7 +754,7 @@ SCRIPTS.mkt=[
  }},
 {id:'bid',money:true,pre:function(D){return D.role==='con'},
  q:' قیمت پایهٔ پیشنهاد (تومان — تایپ کنید)؟',kind:'num',
- chips:function(){return [['۸ میلیارد','8000000000'],['۱۰ میلیارد','10000000000'],['۱۲ میلیارد','12000000000']]},
+ chips:function(){return [['۸ میلیارد','۸ میلیارد تومان'],['۱۰ میلیارد','۱۰ میلیارد تومان'],['۱۲ میلیارد','۱۲ میلیارد تومان']]},
  set:function(D,v){D.bidAmt=+pd(v)||8000000000;return null}},
 {id:'adj',pre:function(D){return D.role==='con'},
  q:' شرط تعدیل؟',chips:function(){return [['بدون تعدیل','none'],['نرخ رسمی مصالح (توصیه)','full'],['سقف ۱۰٪','cap10']]},set:function(D,v){D.adj=v;return null}},
@@ -772,7 +775,9 @@ SCRIPTS.mkt=[
      if(d2.data.confirmed)return;
      d2.data.confirmed=true;
      if(rid)setReq(rid,'تأیید شد');
-     save();botC('در شبیه‌سازی، کارفرما پیشنهاد پروژهٔ '+PRJ[d2.data.bid.prj].t+' را تأیید کرد؛ این واگذاری واقعی نیست.');
+     save();
+     var active=CE.f==='mkt'&&S.active.mkt===bidWfId&&SCRIPTS.mkt[CE.i]&&SCRIPTS.mkt[CE.i].id==='st';
+     botC('در شبیه‌سازی، کارفرما پیشنهاد پروژهٔ '+PRJ[d2.data.bid.prj].t+' را تأیید کرد؛ این واگذاری واقعی نیست.',active?[['بررسی وضعیت','!chk']]:null);
      if(CURRENT==='mkt'||CURRENT==='dash')renderCurrent();
    },3000);
    ceJump('st');
@@ -892,7 +897,19 @@ SCRIPTS.stay=[
   all:function(D){botC('همه:<div class="chcards">'+SLIST.map(function(s){return chatStayCard(s,D.stay===s.id,(D.savedS||[]).indexOf(s.id)>=0)}).join('')+'</div>',[['رزرو','!nx']])},
   dist:function(D){if(!D.stay){botC('اول یک اقامتگاه را انتخاب کنید.');return}var s=findS(D.stay);botC('<b>'+s.t+'</b>'+placesHTML(s.ll,8),[['نقشه','!map']])},
   map:function(){go('map')},
-  nx:function(){if(!wd('stay').data.stay){botC('اول یک اقامتگاه «انتخاب» یا «☆ نشان» کنید.');return}ceJump('ngt')}
+  nx:function(D){
+    if(!D.stay){
+      var saved=SLIST.filter(function(s){return (D.savedS||[]).indexOf(s.id)>=0});
+      if(saved.length===1)D.stay=saved[0].id;
+      else{
+        botC((saved.length?'از نشان‌شده‌ها یکی را برای رزرو انتخاب کنید.':'یک اقامتگاه را برای رزرو انتخاب کنید.')+
+          '<div class="chcards">'+(saved.length?saved:stayList(D.city)).map(function(s){
+            return chatStayCard(s,false,!!saved.length);
+          }).join('')+'</div>',[['همهٔ شهرها','!all']]);return;
+      }
+    }
+    D.city=findS(D.stay).city;save();ceJump('ngt');
+  }
  }},
 {id:'ngt',count:true,q:' چند شب؟ (عدد تایپ کنید)',kind:'num',
  chips:function(){return [['۳','3'],['۷','7'],['۱۰','10']]},
@@ -905,10 +922,16 @@ SCRIPTS.stay=[
    var s=findS(D.stay);
    if(!spend('stay','stay','رزرو '+s.t))return;
    D.code=String(1000+Math.floor(Math.random()*9000));
-   var rid=addReq('stay','رزرو','رزرو '+s.t+' — '+esc(D.city||''),'در انتظار','کد: '+D.code);
+   var rid=addReq('stay','رزرو','رزرو '+s.t+' — '+esc(s.city),'در انتظار','کد: '+D.code);
    save();
-   setTimeout(function(){setReq(rid,'تأیید شد');botC(' میزبان تأیید کرد.')},2000);
-   ceJump('chk');
+   var bookingId=wd('stay').id;
+   setTimeout(function(){
+     setReq(rid,'تأیید شد');
+     if(CE.f==='stay'&&S.active.stay===bookingId&&SCRIPTS.stay[CE.i]&&SCRIPTS.stay[CE.i].id==='chk'&&!D.checked)
+       botC('میزبان تأیید کرد. '+SCRIPTS.stay[CE.i].q(D),[['ورود انجام شد','!c']]);
+   },2000);
+   // The reservation is committed. Back must not edit its city, dates or price.
+   CE.hist=[];CE.i++;CE.li=0;ceStep();
  }}},
 {id:'chk',q:function(D){return ' کد عبور شما (فعال از ۱۴:۰۰): <b>'+(D.code||'4821')+'#</b> — ورود انجام شد؟'},
  chips:function(){return [['ورود انجام شد','!c']]},
@@ -971,8 +994,16 @@ CBACT.detPr=function(el){
 };
 CBACT.pinfoPr=function(el){openProjectInfoModal(+el.getAttribute('data-i'))};
 CBACT.viewBids=function(el){ACT.mBids(el)};
-CBACT.selS=function(el){var D=wd('stay').data;D.stay=el.getAttribute('data-l');save();if(CURRENT==='stay')renderCurrent();botC('✓ انتخاب شد.',[['رزرو','!nx']])};
-CBACT.savS=function(el){var D=wd('stay').data;if(!D.savedS){D.savedS=[]}var id=el.getAttribute('data-l'),i=D.savedS.indexOf(id);if(i>=0){D.savedS.splice(i,1)}else{D.savedS.push(id)}save();toast((i>=0?'حذف':'★ '+fa(D.savedS.length,0)))};
+CBACT.selS=function(el){
+  var D=wd('stay').data;
+  if(D.code){toast('برای تغییر اقامتگاه، رزرو تازه‌ای شروع کنید.');return}
+  D.stay=el.getAttribute('data-l');D.city=findS(D.stay).city;save();
+  if(CURRENT==='stay')renderCurrent();
+  botC('✓ انتخاب شد.',[['رزرو','!nx']]);
+};
+CBACT.savS=function(el){var D=wd('stay').data;if(!D.savedS){D.savedS=[]}var id=el.getAttribute('data-l'),i=D.savedS.indexOf(id);if(i>=0){D.savedS.splice(i,1)}else{D.savedS.push(id)}
+  el.textContent=i>=0?'☆':'★';el.setAttribute('aria-pressed',i<0?'true':'false');
+  save();toast((i>=0?'حذف':'★ '+fa(D.savedS.length,0)))};
 CBACT.detS=function(el){
   var s=findS(el.getAttribute('data-l'));
   botC(' <b>'+s.t+'</b> — '+s.city+'<br>• هر شب: <b>'+rial(s.p)+'</b><br>• امکانات: '+s.amens.join('، ')+'<br>• قوانین: '+s.rules.join('؛ ')+'<br>• دسترسی: '+s.acc+'<br>• نظرات: '+s.revs.map(function(r){return '«'+r.t+'» ★'+fa(r.s,0)}).join(' | '));

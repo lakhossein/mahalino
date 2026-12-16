@@ -425,7 +425,10 @@ E30.guide=(function(){
     if(E30.discAPI.active())return E30.discAPI.resumePrompt();
     var work=saved.activeId&&(S.wfs||[]).filter(function(w){return w.id===saved.activeId})[0];
     var pendingReview=CE.f==='stay'&&['rev','revt'].indexOf((SCRIPTS.stay[CE.i]||{}).id)>=0&&work&&work.data&&!work.data.reviewSubmitted;
-    if(work&&work.done&&!pendingReview){CE.f=null;botC('کار قبلی به پایان رسیده است؛ وضعیت و اطلاعات ذخیره‌شدهٔ آن حفظ شده‌اند.',null);return true}
+    var savedStep=CE.f==='rent'&&SCRIPTS.rent[CE.i];
+    var pendingTermination=work&&savedStep&&['termq','treason','tdate','tmin','totp','tai','tpay'].indexOf(savedStep.id)>=0&&
+      work.data&&rentalTarget(work.data.code)===work&&!(work.data.term&&work.data.term.paid);
+    if(work&&work.done&&!pendingReview&&!pendingTermination){CE.f=null;botC('کار قبلی به پایان رسیده است؛ وضعیت و اطلاعات ذخیره‌شدهٔ آن حفظ شده‌اند.',null);return true}
     if(CE.f)ceStep();else botC('به کار قبلی برگشتید؛ اطلاعات گفت‌وگو حفظ شده است.',null);
     return true;
   }
@@ -493,7 +496,10 @@ E30.guide=(function(){
     if(['valuation','termination','services','guaranteed'].indexOf(a)>=0||a.indexOf('flow:')===0)suspend();
     if(a==='compare'){compare(t);return true}
     if(a==='sample'){sample();return true}
-    if(a==='map'){E30.chatMap({hood:E30.discAPI.getF('hood')||undefined});return true}
+    if(a==='map'){
+      if(CE.f==='gate'){CE.f=null;CE.i=0;CE.li=0;CE.hist=[]}
+      E30.chatMap({hood:E30.discAPI.getF('hood')||undefined});return true;
+    }
     if(a==='valuation'){CBACT.e30ValOpen();return true}
     if(a==='contracts'){CBACT.e30ContractList();return true}
     if(a==='contract-start'||a==='contract-buy'){
@@ -564,6 +570,7 @@ E30.guide=(function(){
       var r=BY_ID[id];if(!r||!can(r,true))return false;
       closeModal();assistant();return beginService(r,r.prompt);
     }
+    CBACT.e34ChatMap=function(){return selectService('map')};
     CBACT.e33Service=function(el){return selectService(el.getAttribute('data-service'))};
     CBACT.e33BuildProject=function(el){var w=wfOf(el.getAttribute('data-wf'));if(!w||w.m!=='mkt'||w.cancelled){toast('پروژه در دسترس نیست');return false}wfSet('mkt',w.id);if(!activeBuildProject()){buildEntry();return false}return selectService('build')};
     CBACT.e33SaveDraft=function(el){
@@ -619,6 +626,12 @@ E30.guide=(function(){
       var m=wfModOfCat(el.getAttribute('data-m')),id=el.getAttribute('data-wf'),w=id?wfOf(id):wf(m);
       if(!w||w.m!==m||w.cancelled){toast('این فلو در دسترس نیست');return false}
       closeModal();assistant();archiveContract();suspend();wfSet(m,w.id);
+      if(m==='rent'&&w.data.code&&(S.contracts||[]).some(function(c){
+        return c.code===w.data.code&&c.status==='terminated'&&(!c.wfId||c.wfId===w.id);
+      })){
+        botC('قرارداد '+esc(w.data.code)+' فسخ شده است.<div class="qr"><button data-cba="e30ContractList">فهرست قراردادها</button></div>',null);
+        return true;
+      }
       if(w.data.standaloneContract){E28.ctrStart(m);return true}
       if(w.done){botC('این خدمت کامل شده است.',null);return true}
       if(!SCRIPTS[m]){legacyResume(w);return true}
@@ -694,7 +707,9 @@ E30.guide=(function(){
     CBACT.e31TermGuide=function(el){var code=el.getAttribute('data-code');if(code)return E29.termAI(code)};
     function startTermination(work,code){
       if(!work){botC('قرارداد انتخابی دیگر شرایط شروع فسخ را ندارد؛ فهرست را دوباره بررسی کنید.',null);return false}
-      closeModal();assistant();archiveContract();suspend();wfSet('rent',work.id);
+      closeModal();assistant();archiveContract();
+      if(CE.f!=='rent'||S.active.rent!==work.id)suspend();
+      wfSet('rent',work.id);
       var term=work.data.term,step=!term?'termq':term.ai?'tpay':term.ok?'tai':term.rid?'totp':!term.reason?'treason':!term.date?'tdate':'tmin';
       CE.f='rent';CE.i=SCRIPTS.rent.findIndex(function(s){return s.id===step});CE.li=0;CE.hist=[];
       usrC('شروع بررسی فسخ قرارداد '+code);ceStep();return true;
@@ -716,6 +731,7 @@ E30.guide=(function(){
     var entryVal=ceVal,entryStart=ceStart,entryStep=ceStep;
     function buildUnavailable(){buildEntry()}
     ceVal=function(v){
+      if(v==='F:chatmap'||v==='F:dashx')return selectService('map');
       var step=/^F:step:(\w+)$/.exec(String(v));
       if(step&&routeFor[step[1]])return resumeWork({getAttribute:function(k){return k==='data-m'?step[1]:null}});
       var m=/^F:(rent|buy|sell|invp|lndl)$/.exec(String(v));

@@ -1,6 +1,16 @@
 {
   "modules": [
     {
+      "slot": "v32-flows-js",
+      "writes": {
+        "add": [
+          "CE.hist",
+          "CE.i",
+          "CE.li"
+        ]
+      }
+    },
+    {
       "slot": "v32-guidance-js",
       "imports": {
         "add": [
@@ -111,6 +121,7 @@
           "CBACT.e33ResumeDetails",
           "CBACT.e33SaveDraft",
           "CBACT.e33Service",
+          "CBACT.e34ChatMap",
           "CBACT.e34Pick",
           "E30.commitDraft",
           "HIST.*.h",
@@ -307,6 +318,11 @@
             ]
           }
         ]
+      },
+      "writes": {
+        "add": [
+          "RINT.marketActions"
+        ]
       }
     },
     {
@@ -421,9 +437,24 @@
       }
     },
     {
+      "slot": "legacy-trust-productivity",
+      "writes": {
+        "add": [
+          "E25.localDate",
+          "E25.reminderDate"
+        ]
+      }
+    },
+    {
       "slot": "legacy-market-ux",
       "imports": {
         "add": [
+          {
+            "name": "RINT",
+            "owners": [
+              "legacy-legacy-discovery"
+            ]
+          },
           {
             "name": "parseSearchMoneyFA",
             "owners": [

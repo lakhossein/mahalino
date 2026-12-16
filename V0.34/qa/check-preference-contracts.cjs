@@ -29,6 +29,16 @@ console.log('PASS actual preference registry: '+checked+' prompts accept valid a
 
 const investment=runtime('invest'),api=investment.c.E30.discAPI;
 assert(!api.missing('invest').some(x=>x.id==='invest_income'||x.id==='invest_financing'),'income/loan detail suggested without its relevant branch');
+api.extract('می‌خوام سرمایه‌گذاری کنم.','turn','invest');
+assert.equal(api.getF('invest_loan_context'),null,'a verb ending must not imply borrowing');
+for(const [answer,expected] of [['بله',true],['خیر',false],['آره',true],['نه',false],['بدون وام',false]]){
+  assert(api.answer('invest_loan_context',answer).ok,answer);
+  assert.equal(api.getF('invest_loan_context'),expected,answer);
+}
+for(const [answer,expected] of [['ریسک بالا','بالا'],['کم','کم'],['متوسط','متوسط'],['ریسک کم','کم'],['ریسک را قبول ندارم','کم']]){
+  assert(api.answer('invest_risk',answer).ok,answer);
+  assert.equal(api.getF('invest_risk'),expected,answer);
+}
 investment.set('invest_objective','rent_income');
 assert(api.missing('invest').some(x=>x.id==='invest_income'));
 api.extract('برای سرمایه‌گذاری بخشی وام می‌گیرم.','turn','invest');

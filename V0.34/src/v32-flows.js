@@ -487,6 +487,7 @@ E30.flows=(function(){
         var ix=/^\d+$/.test(String(v))?Number(v):supIndexFromText(v);
         if(!Number.isInteger(ix)||ix<0||!SUPS[ix])return 'ERR';
         if(!D.orders)D.orders=[];
+        if(D.orders.some(function(order){return order.i===ix&&order.status==='draft_internal'}))return null;
         D.orders.push({i:ix,q:'نیازمند تعیین مقدار',d:'نیازمند توافق زمان تحویل',status:'draft_internal'});
         addReq('build','تأمین','پیش‌درخواست '+SUPS[ix].t,'پیش‌نویس داخلی','مقدار و زمان تحویل هنوز توافق نشده است');save();return null;
       };
@@ -501,7 +502,11 @@ E30.flows=(function(){
       var booking=stayStep('book'),book=booking.acts.b,checkin=stayStep('chk'),arrive=checkin.acts.c,review=stayStep('revt'),writeReview=review.set;
       booking.acts.b=function(D){
         if(!SLIST.some(function(s){return s.id===D.stay})||!Number.isInteger(D.nights)||D.nights<1||D.nights>90){botC('اقامتگاه و تعداد شب معتبر انتخاب نشده است؛ رزرو و پرداخت انجام نشد.',null);return}
-        if(D.code){botC('این رزرو قبلاً ثبت شده است؛ پرداخت تکراری انجام نشد.',null);return}
+        if(D.code){
+          botC('این رزرو قبلاً ثبت شده است؛ پرداخت تکراری انجام نشد.',null);
+          if(!D.checked){CE.hist=[];CE.i=SCRIPTS.stay.indexOf(checkin);CE.li=0;ceStep()}
+          return;
+        }
         return book(D);
       };
       booking.acts.b.e30PaidDelegate=book;

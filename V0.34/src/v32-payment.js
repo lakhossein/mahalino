@@ -161,7 +161,8 @@ E30.pay=(function(){
     set('declined');
     clear();
     invalidateOthers(payId);
-    if(!silent){usrC('انصراف از پرداخت');botC('انجام نشد — هیچ کلیدی کسر نشد. هر وقت خواستید دوباره درخواست کنید.',null)}
+    if(!silent){usrC('انصراف از پرداخت');botC('انجام نشد — هیچ کلیدی کسر نشد. هر وقت خواستید دوباره درخواست کنید.'+
+      (s.key==='valuation'?'<div class="qr"><button data-cba="e33Service" data-service="valuation">تخمین دوبارهٔ ارزش ملک</button></div>':''),null)}
   }
 
   /* refund path (failure after payment) */

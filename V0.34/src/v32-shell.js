@@ -547,7 +547,7 @@ E30.init=function(){
       var cs=S.contracts||[];
       if(!cs.length){botC('هنوز قراردادی ثبت نشده است. برای ساخت قرارداد اجاره از همین گفت‌وگو شروع کنید.<div class="qr"><button data-cba="e30StartRent">آغاز اجاره و قرارداد</button></div>',null);return}
       var h='<b>قراردادهای ذخیره‌شدهٔ این مرورگر</b><div class="sect">'+cs.slice(0,15).map(function(c){
-        return '<div class="kv"><span>'+esc(c.title||c.code||'قرارداد')+'</span><b>'+esc(c.status||'نامشخص')+'</b></div>';
+        return '<div class="kv"><span>'+esc(c.title||c.code||'قرارداد')+'</span><b>'+esc(c.status==='terminated'?'فسخ‌شده':(c.status||'نامشخص'))+'</b></div>';
       }).join('')+'</div><p class="note">صرف نمایش این فهرست به معنی تأیید هویت یا اعتبار حقوقی قرارداد نیست.</p>';
       botC(h,null);
     };
