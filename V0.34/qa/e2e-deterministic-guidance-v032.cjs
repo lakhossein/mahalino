@@ -27,20 +27,26 @@ const assert=(x,s)=>{if(!x)throw Error(s)};
     for(const flow of ['rent','buy'])await test(flow+' preview requires consent and opens exactly the selected home',async page=>{
       const last=()=>page.locator('#chatB .msg.bot').last();
       async function choose(id){
-        await last().locator('[data-e31-id="'+id+'"]').click();
+        const button=last().locator('[data-e31-id="'+id+'"]');
+        await button.waitFor({state:'visible',timeout:5000});
+        const expected=await page.evaluate(id=>E30.guide.actions[id].prompt,id);
+        await button.click();
+        assert(await page.locator('#chatIn').inputValue()===expected,'wrong prefill for '+id);
         await page.locator('#chatSend').click();
+        await page.waitForFunction(()=>!document.getElementById('chatIn').value);
       }
       const tokens=await page.evaluate(()=>S.tokens);
       await choose(flow);
       await choose('need-hood');
       const choices=last().locator('[data-e31-id^="hood-"]');
       assert(await choices.count()===await page.evaluate(()=>HOODS.length),'missing neighborhood prompts');
-      await choices.filter({hasText:/محلهٔ ونک/}).click();
-      await page.locator('#chatSend').click();
+      const vanak=await page.evaluate(()=>E30.guide.registry.find(x=>x.action==='choose-hood'&&x.title==='ونک').id);
+      await choose(vanak);
       await choose('sample');
       const pick=last().locator('[data-cba="e34Pick"]').first(),id=await pick.getAttribute('data-l');
       assert(await page.evaluate(({flow,id})=>findH((flow==='rent'?RLIST:BLIST).find(x=>x.id===id).hood).n==='ونک',{flow,id}),'wrong neighborhood');
       await pick.click();
+      await last().locator('[data-e31-id="confirm-current"]').waitFor({state:'visible',timeout:5000});
       assert(await page.evaluate(()=>E30.discAPI.collector().confirming?.type==='final'),'preview bypassed confirmation');
       assert(await last().locator('[data-e31-id="start-service"]').count()===0,'repeated continue action');
       await choose('confirm-current');
@@ -481,5 +487,7 @@ const assert=(x,s)=>{if(!x)throw Error(s)};
   }
   const failed=results.filter(x=>x.status==='FAIL');
   console.log('DETERMINISTIC GUIDE: '+(results.length-failed.length)+' passed, '+failed.length+' failed');
+  // The release gate prints only the last 30 lines of each browser suite.
+  for(const {name,reason} of failed)console.error('FAILED '+name+' — '+reason.split('\n').slice(0,6).join(' ').slice(0,1200));
   if(failed.length)process.exitCode=1;
 })().catch(e=>{console.error(e);process.exitCode=2});
