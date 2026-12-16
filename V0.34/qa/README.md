@@ -35,6 +35,7 @@ drift. The command only reports; updating the fixture requires manual review.
 
 | Suite | Coverage |
 |---|---|
+| `e2e-forms-v034.cjs` | Mobile and desktop sign-in, five service drafts, storage failure, retry and reload |
 | `smoke-v032.js` | Initial boot, guest landing, selected payments, sidebar, flow continuity |
 | `e2e-functional.js` | Rental, visits, contracts, paid neighborhood analysis, library, projects, reminders, buy/sell/investment paths |
 | `e2e-conversational.js` | Imperfect Persian phrasing, multi-fact messages, contradictions, skips, persona changes, handoff |
@@ -62,7 +63,7 @@ The matrix maps all 25 requirements to executable assertions. Missing evidence o
 
 ## Publication protection
 
-- `.github/workflows/mahalino-v032-quality-gate.yml` runs on relevant PRs,
+- `.github/workflows/mahalino-v034-quality-gate.yml` runs on relevant PRs,
   pushes and manual dispatch.
 - `.github/workflows/pages.yml` depends on that reusable gate. If **one**
   assertion fails, the Pages deployment is skipped.
