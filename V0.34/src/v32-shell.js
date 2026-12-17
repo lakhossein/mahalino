@@ -131,6 +131,19 @@ E30.init=function(){
   /* 1) workflow registry: sell / invest / landlord + FRC + WSTEPS */
   try{E30.flowsAPI.install()}catch(e){if(typeof MahalinoDiagnostics!=='undefined')MahalinoDiagnostics.record('v32-shell.js:133',e,'caught');console.error('E30 install',e)}
 
+  // Restored chat HTML outlives the in-memory form dispatcher. Rebind only
+  // the active sale, otherwise an old form could write into a rental.
+  HIST.forEach(function(message,index){
+    var match=/data-e28ctr="1" data-seller-wf="([^"]+)"/.exec(message.h||'');
+    if(!match)return;
+    var sale=S.active.sell===match[1]&&wd('sell');
+    if(index===HIST.length-1&&sale&&sale.id===match[1]&&sale.data.ctr&&!sale.data.ctr.finalized){
+      E28.ctrKind='sell';CE.f='sell';CE.i=SCRIPTS.sell.findIndex(function(step){return step.id==='s_ctr'});
+    }else if(!sale||!sale.data.ctr||!sale.data.ctr.finalized){
+      message.h='برای ادامهٔ قرارداد، پروندهٔ فروش مربوط را باز کنید.';
+    }
+  });
+
   /* 2) boot recovery for interrupted payments (§11.7 reload-variant) */
   try{E30.pay.recover()}catch(e){if(typeof MahalinoDiagnostics!=='undefined')MahalinoDiagnostics.record('v32-shell.js:136',e,'caught');console.error('E30 recover',e)}
 
@@ -145,7 +158,7 @@ E30.init=function(){
     var finalizeBefore30=conFinalize;
     conFinalize=function(D,kind){
       var signedBefore=!!(D&&D.signed),done=finalizeBefore30.apply(this,arguments);
-      if(!done||!D||!D.signed||signedBefore||CURRENT!=='landing'||!window.E28||E28.ctrKind!==kind)return done;
+      if(!done||!D||!D.signed||signedBefore||CURRENT!=='landing'||!window.E28||E28.ctrKind!==(D.sellerWorkflowId?'sell':kind))return done;
       var i;
       for(i=HIST.length-1;i>=0;i--){
         if(HIST[i]&&HIST[i].r==='bot'&&String(HIST[i].h||'').indexOf('data-e28ctr')!==-1)break;

@@ -2,6 +2,22 @@
   "modules": [
     {
       "slot": "v32-flows-js",
+      "imports": {
+        "add": [
+          {
+            "name": "conInit",
+            "owners": [
+              "legacy-contracts"
+            ]
+          },
+          {
+            "name": "wfLive",
+            "owners": [
+              "legacy-workflows"
+            ]
+          }
+        ]
+      },
       "writes": {
         "add": [
           "CE.hist",
@@ -167,6 +183,13 @@
               "legacy-wallet-charts"
             ]
           }
+        ]
+      },
+      "writes": {
+        "add": [
+          "CE.f",
+          "CE.i",
+          "E28.ctrKind"
         ]
       }
     },
@@ -340,8 +363,19 @@
     },
     {
       "slot": "legacy-contracts",
+      "exports": {
+        "add": [
+          "conListing"
+        ]
+      },
       "imports": {
         "add": [
+          {
+            "name": "E28",
+            "owners": [
+              "legacy-chat-ux"
+            ]
+          },
           {
             "name": "rentalSettlementDeposit",
             "owners": [
@@ -371,6 +405,12 @@
             "name": "TOURROOMS",
             "owners": [
               "legacy-sample-data"
+            ]
+          },
+          {
+            "name": "conRoles",
+            "owners": [
+              "legacy-contracts"
             ]
           },
           {
@@ -469,6 +509,12 @@
       "imports": {
         "add": [
           {
+            "name": "conCtx",
+            "owners": [
+              "legacy-contracts"
+            ]
+          },
+          {
             "name": "wfOf",
             "owners": [
               "legacy-workflows"
@@ -478,7 +524,8 @@
       },
       "writes": {
         "add": [
-          "E28.terminationButton"
+          "E28.terminationButton",
+          "S.liveHistory"
         ]
       }
     },

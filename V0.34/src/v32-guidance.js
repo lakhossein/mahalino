@@ -443,8 +443,8 @@ E30.guide=(function(){
     var i=HIST.length-1;
     while(i>=0&&!(HIST[i].r==='bot'&&/data-e28ctr/.test(HIST[i].h||'')))i--;
     if(i<0)return;
-    if(!w.data.ctr.finalized)conCapture(w.data,kind);
-    HIST[i].h='<b>'+esc(kind==='buy'?'مبایعه‌نامه':'اجاره‌نامه')+'</b><p class="note">'+(w.data.ctr.finalized?'ثبت داخلی انجام شده است.':'پیش‌نویس ذخیره شده است.')+'</p><div class="qr"><button data-act="resume" data-m="'+kind+'" data-wf="'+qesc(w.id)+'">مشاهده و ادامهٔ همین قرارداد</button></div>';
+    if(!w.data.ctr.finalized)conCapture(w.data,kind==='sell'?'buy':kind);
+    HIST[i].h='<b>'+esc(kind==='rent'?'اجاره‌نامه':'مبایعه‌نامه')+'</b><p class="note">'+(w.data.ctr.finalized?'ثبت داخلی انجام شده است.':'پیش‌نویس ذخیره شده است.')+'</p><div class="qr"><button data-act="resume" data-m="'+kind+'" data-wf="'+qesc(w.id)+'">مشاهده و ادامهٔ همین قرارداد</button></div>';
     S.liveHistory=HIST.slice();save();E28.ctrKind=null;
   }
   function terminationChoices(){
