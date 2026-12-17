@@ -309,7 +309,7 @@ function chatListCard(x,sel){
   return '<div class="pcard'+(sel?' sel':'')+'">'+
   '<div class="pcard-art">'+ph(x.seed,480,360,'')+'<span class="pcard-type">اجارهٔ ماهانه</span></div>'+
   '<div class="pcard-body">'+
-  '<div class="pcard-price">'+rial(x.rent)+'<small>تومان در ماه</small></div>'+
+  '<div class="pcard-price">'+rial(x.rent)+' <small>در ماه</small></div>'+
   '<div style="font-size:12px;color:var(--ink2)">ودیعه (رهن): <b style="color:var(--ink)">'+rial(x.dep)+'</b></div>'+
   '<div class="pcard-title">'+esc(x.t)+'</div>'+
   '<div class="pcard-adr">'+ico('map',12)+' '+esc(findH(x.hood).n)+'</div>'+
@@ -330,7 +330,7 @@ function chatBCard(x,sel){
   return '<div class="pcard'+(sel?' sel':'')+'">'+
   '<div class="pcard-art">'+ph(x.seed,480,360,'')+'<span class="pcard-type">فروش</span></div>'+
   '<div class="pcard-body">'+
-  '<div class="pcard-price">'+rial(x.m2*x.ppm)+'<small>قیمت کل</small></div>'+
+  '<div class="pcard-price">'+rial(x.m2*x.ppm)+' <small>قیمت کل</small></div>'+
   '<div style="font-size:12px;color:var(--ink2)">هر متر: <b style="color:var(--ink)">'+rial(x.ppm)+'</b></div>'+
   '<div class="pcard-title">'+esc(x.t)+'</div>'+
   '<div class="pcard-adr">'+ico('map',12)+' '+esc(findH(x.hood).n)+'</div>'+

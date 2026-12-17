@@ -653,8 +653,8 @@ ACT.cpartySave=function(){
   var ln=v('cl-name'),li=v('cl-id').replace(/\D/g,''),lm=v('cl-mobile').replace(/\D/g,'');
   var on=v('co-name'),oi=v('co-id').replace(/\D/g,''),om=v('co-mobile').replace(/\D/g,'');
   if(!ln||lm.length<11||!on||om.length<11){toast('نام و موبایل هر دو طرف را کامل کنید');return}
-  if(!validNationalId(li)){toast('کد ملی شما معتبر نیست');return}
-  if(!validNationalId(oi)){toast('کد ملی طرف مقابل معتبر نیست');return}
+  if(!validNationalId(li)){toast('کد ملی '+conRoles(ctx.kind).party+' معتبر نیست');return}
+  if(!validNationalId(oi)){toast('کد ملی '+conRoles(ctx.kind).owner+' معتبر نیست');return}
   c.parties.lessee={name:ln,id:li,mobile:lm};
   c.parties.lessor={name:on,id:oi,mobile:om};
   c.parties.witnesses=[{name:v('cw1n'),mobile:v('cw1m').replace(/\D/g,'')},{name:v('cw2n'),mobile:v('cw2m').replace(/\D/g,'')}];
@@ -708,14 +708,14 @@ ACT.cfinalize=function(){
 };
 ACT.cdoc=function(el){
   var i=el.getAttribute('data-i'),snap=null;
-  if(i==='cur'){var k=conKind();snap=conSnapshot(wd(k).data,k)}
+  if(i==='cur'){var k=conKind();snap=conSnapshot(conCtx().D,k)}
   else{var q=S.contracts[+i];snap=q&&q.doc?q.doc:null}
   if(!snap){toast('سندی برای این قرارداد ذخیره نشده است');return}
   DOC_SNAP=snap;
   openModal('<h3>سند قرارداد</h3><div class="note">'+(snap.kind==='buy'?'مبایعه‌نامه':'اجاره‌نامه')+' • '+esc(snap.code||snap.draftCode)+'</div><div class="doc-actions"><button class="btn btn-sm btn-primary" data-act="cprint">دریافت PDF (چاپ مرورگر)</button><button class="btn btn-sm" data-act="closeModal">بستن</button></div><div class="doc-preview" style="max-height:62vh">'+contractDocHTML(snap,false)+'</div>');
 };
 ACT.cprint=function(){
-  if(!DOC_SNAP){var k=conKind();DOC_SNAP=conSnapshot(wd(k).data,k)}
+  if(!DOC_SNAP){var k=conKind();DOC_SNAP=conSnapshot(conCtx().D,k)}
   toast('در پنجرهٔ چاپ، «ذخیره به‌صورت PDF» را انتخاب کنید');
   printContract(DOC_SNAP);
 };

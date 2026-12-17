@@ -100,8 +100,9 @@ E28.applyTermination=function(code){
   return true;
 };
 E28.ctrBubble=function(){
-  var kind=E28.ctrKind||'rent',D=wd(kind).data,c=conInit(D,kind);
-  return '<div data-e28ctr="1">'+conFlowHTML(D,kind)+'</div>';
+  var flow=E28.ctrKind||'rent',kind=flow==='sell'?'buy':flow,D=wd(flow).data;
+  var binding=D.sellerWorkflowId?' data-seller-wf="'+qesc(D.sellerWorkflowId)+'"':'';
+  return '<div data-e28ctr="1"'+binding+'>'+conFlowHTML(D,kind)+'</div>';
 };
 E28.terminationButton=function(kind,D){
   var w=kind==='rent'&&wfOf(S.active.rent),matches=(S.contracts||[]).filter(function(c){return c&&c.code===D.code});
@@ -116,8 +117,9 @@ E28.ctrRefresh=function(){
   if(bots.length)lastMsg=bots[bots.length-1];
   if(!lastMsg||!lastMsg.querySelector('[data-e28ctr]'))return;
   HIST[HIST.length-1]={r:'bot',h:E28.ctrBubble(),c:null};
+  S.liveHistory=HIST.slice();save();
   cr();
-  var kind=E28.ctrKind||'rent',D=wd(kind).data,c=conInit(D,kind);
+  var ctx=conCtx(),kind=ctx.kind,D=ctx.D,c=ctx.c;
   if(c.finalized&&E28.ctrDone!==c.code){
     E28.ctrDone=c.code;
     botC(' قرارداد داخلی <b dir="ltr">'+esc(c.code)+'</b> ثبت شد.'+
@@ -128,6 +130,7 @@ E28.ctrStart=function(kind){
   kind=kind||'rent';
   E28.ctrKind=kind;
   var D=wd(kind).data;
+  if(kind==='sell')kind='buy';
   D.ctr=conInit(D,kind);
   if(D.ctr.finalized&&D.code)E28.ctrDone=D.code;
   botC('<b>'+(kind==='buy'?'مبایعه‌نامه':'اجاره‌نامه')+'</b> — فرم درون‌گفت‌وگو:'+E28.ctrBubble(),null);
@@ -137,7 +140,7 @@ E28.ctrStart=function(kind){
   }
 };
 var _oConKind=conKind;
-conKind=function(){return (CURRENT==='landing'&&E28.ctrKind)?E28.ctrKind:_oConKind()};
+conKind=function(){return (CURRENT==='landing'&&E28.ctrKind)? (E28.ctrKind==='sell'?'buy':E28.ctrKind):_oConKind()};
 ['cback','lookupId','lookupPostal','cpartySave','cpropSave','capprove','cfinalize'].forEach(function(k){
   var o=ACT[k];
   if(typeof o!=='function')return;

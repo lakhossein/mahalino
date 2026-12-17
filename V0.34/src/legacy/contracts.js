@@ -14,6 +14,12 @@ var LK_CFG={postalEndpoint:null,identityEndpoint:null};
 function lkConfig(){return (window.MAHALINO_LOOKUP&&typeof window.MAHALINO_LOOKUP==='object')?window.MAHALINO_LOOKUP:LK_CFG}
 function conKind(){return CURRENT==='buy'?'buy':'rent'}
 function conRoles(kind){return kind==='buy'?{owner:'فروشنده',party:'خریدار'}:{owner:'موجر',party:'مستأجر'}}
+function conListing(D,kind){
+  var id=kind==='buy'?D.blist:D.listing;
+  if(!id)return null;
+  var x=kind==='buy'?findB(id):findL(id);
+  return x&&x.id===id?x:null;
+}
 function conInit(D,kind){
   kind=kind||'rent';
   if(!D.ctr){
@@ -22,18 +28,35 @@ function conInit(D,kind){
   var c=D.ctr;
   c.kind=kind;
   c.parties=c.parties||{};c.prop=c.prop||{};c.terms=c.terms||{};c.verify=c.verify||{me:'none',owner:'none'};c.appr=c.appr||{me:false,owner:false,meName:'',ownerName:''};
-  c.parties.lessee=c.parties.lessee||{name:S.auth?S.auth.name:'',id:'',mobile:S.auth?S.auth.phone:''};
-  c.parties.lessor=c.parties.lessor||{name:'',id:'',mobile:''};
+  var seller=kind==='buy'&&!!D.sellerWorkflowId;
+  var self={name:S.auth?S.auth.name:'',id:'',mobile:S.auth?S.auth.phone:''},other={name:'',id:'',mobile:''};
+  c.parties.lessee=c.parties.lessee||(seller?other:self);
+  c.parties.lessor=c.parties.lessor||(seller?self:other);
   if(!c.parties.witnesses)c.parties.witnesses=[{name:'',mobile:''},{name:'',mobile:''}];
+  if(c.finalized||D.signed)return c;
+  // A status check can initialize an empty draft before listing selection.
+  // Only replace our own defaults, never manually entered terms.
+  var x=seller?null:conListing(D,kind),previous=c.prefill||{},defaults={};
+  function seed(obj,key,value){
+    if(obj[key]===undefined||(Object.prototype.hasOwnProperty.call(previous,key)&&obj[key]===previous[key])){
+      obj[key]=value;defaults[key]=value;
+    }
+  }
+  if(seller){
+    var h=D.hood&&findH(D.hood),hood=h&&h.id===D.hood?h.n:'';
+    seed(c.prop,'title','ملک '+fa(D.prop_area,0)+' متری'+(hood?'، '+hood:''));
+    seed(c.prop,'area',D.prop_area);seed(c.prop,'hood',hood);
+  }else if(x){
+    seed(c.prop,'title',x.t);seed(c.prop,'area',x.m2);seed(c.prop,'hood',findH(x.hood).n);
+  }
+  c.prefill=defaults;
   if(kind==='buy'){
-    if(D.blist&&!c.prop.title){var b=findB(D.blist);c.prop.title=b.t;c.prop.area=b.m2;c.prop.hood=findH(b.hood).n}
-    if(c.terms.price===undefined)c.terms.price=D.price||D.budg||0;
+    seed(c.terms,'price',seller?D.deal:(D.price||(x?x.m2*x.ppm:(D.blist?0:D.budg||0))));
     if(!c.terms.payment)c.terms.payment=(D.pay&&D.pay.staged)?'مرحله‌ای':'یکجا';
     if(!c.terms.delivery)c.terms.delivery='';
   }else{
-    if(D.listing&&!c.prop.title){var x=findL(D.listing);c.prop.title=x.t;c.prop.area=x.m2;c.prop.hood=findH(x.hood).n}
-    if(c.terms.deposit===undefined)c.terms.deposit=D.B?D.B.depB:0;
-    if(c.terms.rent===undefined)c.terms.rent=D.B?rentCalc(D).rent:0;
+    seed(c.terms,'deposit',x?x.dep:(!D.listing&&D.B?D.B.depB:0));
+    seed(c.terms,'rent',x?x.rent:(!D.listing&&D.B?rentCalc(D).rent:0));
     if(!c.terms.duration)c.terms.duration=D.dur||'یک‌ساله';
     if(!c.terms.paymentDay)c.terms.paymentDay='پنجم هر ماه';
     if(!c.terms.start)c.terms.start='';
@@ -54,7 +77,7 @@ function conStepHTML(c){
   return '<div class="con-steps">'+steps.map(function(s,i){var n=i+1,cl=n<c.step?'done':(n===c.step?'cur':'');return '<div class="con-step '+cl+'"><span>'+fa(n,0)+'</span>'+s+'</div>'}).join('')+'</div>';
 }
 function conSnapshot(D,kind){
-  var c=conInit(D,kind||'rent'),b=D.blist?findB(D.blist):null,x=D.listing?findL(D.listing):null;
+  var c=conInit(D,kind||'rent'),b=kind==='buy'?conListing(D,kind):null,x=kind==='rent'?conListing(D,kind):null;
   return {id:c.draftCode,kind:c.kind,draftCode:c.draftCode,date:Date.now(),status:conStatus(D,c.kind),finalized:!!c.finalized,code:c.code||'',
     lessor:JSON.parse(JSON.stringify(c.parties.lessor)),lessee:JSON.parse(JSON.stringify(c.parties.lessee)),witnesses:JSON.parse(JSON.stringify(c.parties.witnesses||[])),
     property:{title:c.prop.title||(b?b.t:(x?x.t:'ملک انتخاب‌شده')),hood:c.prop.hood||(b?findH(b.hood).n:(x?findH(x.hood).n:'')),addr:c.prop.addr||'',postal:c.prop.postal||'',area:c.prop.area||(b?b.m2:(x?x.m2:''))},
@@ -115,7 +138,7 @@ function lkIdentityName(nid){
     .catch(function(){if(typeof MahalinoDiagnostics!=='undefined')MahalinoDiagnostics.record('legacy/contracts.js:115',null,'caught');if(timer)clearTimeout(timer);return {ok:false,why:'unavailable'}});
 }
 function lookupIdentity(id,role,approved){
-  var D=wd(conKind()).data,c=conInit(D,conKind());
+  var D=conCtx().D,c=conInit(D,conKind());
   var v=(document.getElementById(role==='me'?'cl-id':'co-id')||{}).value||'';
   v=String(v).replace(/\D/g,'');
   if(!validNationalId(v)){lookupStatus('lk-id-'+(role==='me'?'me':'owner'),'err','کد ملی معتبر نیست؛ ۱۰ رقم و رقم کنترلی را بررسی کنید.');return false}
@@ -141,7 +164,7 @@ function lookupIdentity(id,role,approved){
   return true;
 }
 function lookupPostal(approved){
-  var D=wd(conKind()).data,c=conInit(D,conKind());
+  var D=conCtx().D,c=conInit(D,conKind());
   var code=((document.getElementById('cp-postal')||{}).value||'').replace(/\D/g,'');
   if(!validPostalCode(code)){lookupStatus('lk-postal','err','کد پستی باید ۱۰ رقم باشد و با صفر شروع نشود.');return}
   if(approved!==true){openModal('<h3>رضایت برای استعلام بیرونی</h3><p class="note">با تأیید، کد پستی به سرویس استعلام نشانی پیکربندی‌شده یا Photon/Nominatim ارسال می‌شود. برای حفظ حریم خصوصی می‌توانید نشانی را دستی وارد کنید.</p><div class="qr"><button data-act="e30PostalConsent">موافقم، استعلام کن</button><button data-act="closeModal">انصراف</button></div>');return}
@@ -158,12 +181,12 @@ function lookupPostal(approved){
 function conPartyHTML(D,kind){
   var c=conInit(D,kind),r=conRoles(kind);
   var h='<div class="card"><div class="ct">طرفین قرارداد</div><p class="note">کد ملی برای تکمیل خودکار مشخصات.</p>';
-  h+='<div class="grid g2"><div class="signer"><div class="sh">'+r.party+' (شما)</div>'+
+  h+='<div class="grid g2"><div class="signer"><div class="sh">'+r.party+(D.sellerWorkflowId?'':' (شما)')+'</div>'+
   '<div class="srow"><div class="slab"><span>نام</span></div><input class="inp" id="cl-name" value="'+qesc(c.parties.lessee.name||'')+'"></div>'+
   '<div class="srow"><div class="slab"><span>کد ملی</span></div><input class="inp" id="cl-id" value="'+qesc(c.parties.lessee.id||'')+'" inputmode="numeric" maxlength="10" style="direction:ltr;text-align:left"></div>'+
-  '<div class="srow"><div class="slab"><span>موبایل</span></div><input class="inp" id="cl-mobile" value="'+qesc(c.parties.lessee.mobile||'')+'" readonly style="direction:ltr;text-align:left"></div>'+
+  '<div class="srow"><div class="slab"><span>موبایل</span></div><input class="inp" id="cl-mobile" value="'+qesc(c.parties.lessee.mobile||'')+'" '+(D.sellerWorkflowId?'':'readonly')+' style="direction:ltr;text-align:left"></div>'+
   '<button class="btn btn-sm" data-act="lookupId" data-r="me">'+(lkConfig().identityEndpoint?'استعلام و تکمیل خودکار':'بررسی کد ملی')+'</button><div class="lk-status" id="lk-id-me"></div></div>';
-  h+='<div class="signer"><div class="sh">'+r.owner+'</div>'+
+  h+='<div class="signer"><div class="sh">'+r.owner+(D.sellerWorkflowId?' (شما)':'')+'</div>'+
   '<div class="srow"><div class="slab"><span>نام</span></div><input class="inp" id="co-name" value="'+qesc(c.parties.lessor.name||'')+'"></div>'+
   '<div class="srow"><div class="slab"><span>کد ملی</span></div><input class="inp" id="co-id" value="'+qesc(c.parties.lessor.id||'')+'" inputmode="numeric" maxlength="10" style="direction:ltr;text-align:left"></div>'+
   '<div class="srow"><div class="slab"><span>موبایل</span></div><input class="inp" id="co-mobile" value="'+qesc(c.parties.lessor.mobile||'')+'" inputmode="tel" style="direction:ltr;text-align:left"></div>'+
@@ -206,8 +229,8 @@ function conReviewHTML(D,kind){
   var c=conInit(D,kind),s=conSnapshot(D,kind);
   var h='<div class="card"><div class="ct">بازبینی و تأیید</div>'+conBadge(D,kind)+'<p class="note">پیش‌نویس را بررسی کنید. این تأیید داخلی است و امضای رسمی محسوب نمی‌شود.</p>';
   h+='<div class="doc-preview">'+contractDocHTML(s,false)+'</div>';
-  h+='<div class="grid g2" style="margin-top:12px"><div class="signer"><div class="sh">تأیید شما</div><label class="switch"><input type="checkbox" id="ca-me"'+(c.appr.me?' checked':'')+'><span class="tr"></span></label><span class="note">پیش‌نویس را خواندم و تأیید می‌کنم.</span><input class="inp" id="ca-me-name" value="'+qesc(c.appr.meName||(S.auth?S.auth.name:''))+'" placeholder="نام و نام خانوادگی" style="margin-top:8px"></div>'+
-  '<div class="signer"><div class="sh">تأیید طرف مقابل</div><label class="switch"><input type="checkbox" id="ca-owner"'+(c.appr.owner?' checked':'')+'><span class="tr"></span></label><span class="note">تأیید طرف مقابل را دریافت کرده‌ام.</span><input class="inp" id="ca-owner-name" value="'+qesc(c.appr.ownerName||c.parties.lessor.name||'')+'" placeholder="نام طرف مقابل" style="margin-top:8px"></div></div>';
+  h+='<div class="grid g2" style="margin-top:12px"><div class="signer"><div class="sh">تأیید '+conRoles(kind).party+'</div><label class="switch"><input type="checkbox" id="ca-me"'+(c.appr.me?' checked':'')+'><span class="tr"></span></label><span class="note">پیش‌نویس را خواندم و تأیید می‌کنم.</span><input class="inp" id="ca-me-name" value="'+qesc(c.appr.meName||c.parties.lessee.name||'')+'" placeholder="نام و نام خانوادگی" style="margin-top:8px"></div>'+
+  '<div class="signer"><div class="sh">تأیید '+conRoles(kind).owner+'</div><label class="switch"><input type="checkbox" id="ca-owner"'+(c.appr.owner?' checked':'')+'><span class="tr"></span></label><span class="note">پیش‌نویس را خواندم و تأیید می‌کنم.</span><input class="inp" id="ca-owner-name" value="'+qesc(c.appr.ownerName||c.parties.lessor.name||'')+'" placeholder="نام و نام خانوادگی" style="margin-top:8px"></div></div>';
   h+='<div class="fs-actions" style="margin-top:12px"><button class="btn btn-primary" data-act="capprove">ثبت تأیید و ادامه</button><button class="btn" data-act="cback">→ ملک و مالی</button><button class="btn" data-act="cdoc" data-i="cur">مشاهدهٔ سند</button></div></div>';
   return h;
 }
@@ -283,8 +306,8 @@ function conFinalize(D,kind){
   c.finalized=true;c.code='MH-'+String(Date.now()).slice(-8);D.signed=true;D.code=c.code;if(kind==='rent')D.dur=c.terms.duration;
   snap.code=c.code;snap.finalized=true;snap.status='signed';
   var title=(kind==='buy'?'مبایعه‌نامه ':'اجاره‌نامهٔ ')+(c.prop.title||'ملک');
-  var rid=addReq(kind,'قرارداد',title+' — '+c.code,'کامل شد','قرارداد داخلی امضاشده؛ ثبت رسمی انجام نشده');
-  var wfId=S.active[kind]||null;
+  var rid=addReq(D.sellerWorkflowId?'sell':kind,'قرارداد',title+' — '+c.code,'کامل شد','قرارداد داخلی امضاشده؛ ثبت رسمی انجام نشده');
+  var wfId=D.sellerWorkflowId||S.active[kind]||null;
   if(D.standaloneContract){var standalone=wfOf(wfId);if(standalone&&standalone.data===D){standalone.step=4;standalone.done=true;wfTouch(standalone)}}
   if(kind==='rent')closeReqs('rent','بازدید',wfId);
   S.contracts.push({code:c.code,draftCode:c.draftCode,kind:kind,title:title,t:Date.now(),req:rid,detail:true,status:'signed_internal',wfId:wfId,doc:snap});
@@ -302,7 +325,7 @@ if(window.E29){try{
   return true;
 }
 function conCtx(){
-  var kind=conKind(),D=wd(kind).data;
+  var kind=conKind(),D=wd(CURRENT==='landing'&&E28.ctrKind==='sell'?'sell':kind).data;
   return {kind:kind,D:D,c:conInit(D,kind)};
 }
 

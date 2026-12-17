@@ -145,9 +145,9 @@ E30.flows=(function(){
     var internal=list.some(function(e){return e&&e.kind==='buy'&&e.status!=='terminated'&&
       ((D.sellerContractDraft&&e.draftCode===D.sellerContractDraft)||(c&&c.finalized&&code&&e.code===code))});
     if(internal)return 'registered_internal';
-    try{var buyer=wd('buy').data,bc=buyer&&buyer.ctr;
-      if(D.sellerContractDraft&&bc&&bc.draftCode===D.sellerContractDraft&&bc.step>1)return 'draft';
-    }catch(e){if(typeof MahalinoDiagnostics!=='undefined')MahalinoDiagnostics.record('v32-flows.js:148',e,'caught');}
+    if(!c&&D.sellerContractDraft&&wfLive('buy').some(function(w){
+      return w.data.ctr&&w.data.ctr.draftCode===D.sellerContractDraft&&w.data.ctr.step>1;
+    }))return 'draft';
     if(c&&c.step>1)return 'draft';
     return D.deal?'agreement':'listing';
   }
@@ -224,12 +224,19 @@ E30.flows=(function(){
        if((D.ownership==='inherited'||D.ownership==='joint')&&D.docsOk!=='yes'){
          botC('مدارک وراثت یا رضایت شرکا هنوز کامل نیست؛ فرم قرارداد باز نشد و هزینه‌ای دریافت نشد. فعلاً می‌توانید قیمت‌گذاری و آماده‌سازی را ادامه دهید.',null);return;
        }
-       var old=wd('buy').data.ctr;
-       if(D.sellerContractDraft&&old&&old.draftCode!==D.sellerContractDraft){botC('پیش‌نویس مبایعه‌نامهٔ مربوط به این فروش با قرارداد فعال متفاوت است؛ برای جلوگیری از اتصال اشتباه، قرارداد فعلی باز نشد.',null);return}
-       if(!D.sellerContractDraft&&old&&old.finalized){botC('یک قرارداد خرید دیگر قبلاً در سامانه ثبت شده است. برای جلوگیری از اتصال اشتباه، ابتدا یک فلو خرید تازه ایجاد کنید.',null);return}
-       E28.ctrStart('buy');
-       var bc=wd('buy').data.ctr;
-       if(bc&&bc.draftCode){D.sellerContractDraft=bc.draftCode;save()}
+       var sale=wd('sell');
+       if(sale.data!==D||!(D.deal>0)){botC('توافق این فروش در دسترس نیست.',null);return}
+       if(!D.ctr&&D.sellerContractDraft){
+         if(sellerContractStatus(D)==='registered_internal'){ceJump('s_done');return}
+         // Older versions linked a buyer draft that may belong to another deal.
+         // Preserve it in its original workflow and never copy its identities.
+         D.previousBuyerDraft=D.sellerContractDraft;
+         botC('پیش‌نویس قبلی در بخش خرید محفوظ است. برای این فروش فرم جداگانه‌ای باز می‌شود.',null);
+       }
+       D.sellerWorkflowId=sale.id;
+       if(!D.ctr)conInit(D,'buy').draftCode='MH-'+sale.id;
+       D.sellerContractDraft=D.ctr.draftCode;
+       save();E28.ctrStart('sell');
      },status:function(D){if(sellerContractStatus(D)==='registered_internal'){ceJump('s_done');return}botC('ثبت نهایی قرارداد داخلی هنوز تأیید نشده است. پس از تأیید طرفین و ثبت داخلی، همین‌جا دوباره «بررسی وضعیت قرارداد» را بزنید.',null)},later:function(){ceJump('s_done')}}},
     {id:'s_done',q:function(D){
        var d=wd('sell');

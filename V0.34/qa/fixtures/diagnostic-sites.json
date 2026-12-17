@@ -1177,13 +1177,6 @@
   },
   {
     "file": "v32-flows.js",
-    "line": 148,
-    "code": "v32-flows.js:148",
-    "statement": "if(typeof MahalinoDiagnostics!=='undefined')MahalinoDiagnostics.record('v32-flows.js:148',e,'caught');",
-    "policy": "caught fallback; required failures also use explicit report/status"
-  },
-  {
-    "file": "v32-flows.js",
     "line": 537,
     "code": "v32-flows.js:537",
     "statement": "if(typeof MahalinoDiagnostics!=='undefined')MahalinoDiagnostics.record('v32-flows.js:537',e,'caught');",

@@ -50,6 +50,33 @@ const base=process.env.QA_BASE_URL||'http://127.0.0.1:8731/Mahalino%2BV0.34.html
       const requests=await page.evaluate(()=>S.reqs);
       assert.equal(new Set(requests.map(r=>r.id)).size,5);
       assert.ok(requests.every(r=>r.detail.includes(text)));
+      const contracts=await page.evaluate(()=>{
+        const rental={B:{depB:30000000000,rentB:700000000}},purchase={budg:12300000000};
+        conInit(rental,'rent');conInit(purchase,'buy');
+        rental.listing='r1';purchase.blist='b1';
+        const r=findL('r1'),b=findB('b1');
+        const terms=()=>{const c=conInit(rental,'rent');return [c.terms.deposit,c.terms.rent]};
+        const selected=terms(),price=conInit(purchase,'buy').terms.price;
+        const cards=[chatListCard(r,false),lcard2(r,rental,false,90,false),chatBCard(b,false),blcard(b,purchase,false,90,false)].map(html=>{
+          const div=document.createElement('div');div.innerHTML=html;return div.querySelector('.pcard-price').textContent;
+        });
+        const invalid=conSnapshot({listing:'missing'},'rent');
+        const zero=Object.assign({},r,{id:'zero',rent:0});
+        RLIST.push(zero);
+        let fullDeposit;
+        try{fullDeposit=conInit({listing:'zero',B:rental.B},'rent').terms.rent}finally{RLIST.pop()}
+        rental.ctr.terms.rent=0;rental.ctr.terms.deposit=42;
+        const edited=terms();
+        purchase.ctr.finalized=true;purchase.blist='b2';
+        const signed=conInit(purchase,'buy').terms.price;
+        return {selected,price,signed,expected:b.m2*b.ppm,fullDeposit,edited,invalid:invalid.property.area,cards,
+          rentLabel:rial(r.rent)+' در ماه',buyLabel:rial(b.m2*b.ppm)+' قیمت کل'};
+      });
+      assert.deepEqual(contracts.selected,[15000000000,450000000]);
+      assert.equal(contracts.price,contracts.expected);assert.equal(contracts.signed,contracts.expected);
+      assert.equal(contracts.fullDeposit,0);assert.deepEqual(contracts.edited,[42,0]);assert.equal(contracts.invalid,'');
+      assert.deepEqual(contracts.cards,[contracts.rentLabel,contracts.rentLabel,contracts.buyLabel,contracts.buyLabel]);
+      console.log('PASS',width,'contract defaults, zero rent, edited and signed terms, listing card units');
       assert.deepEqual(errors,[]);
       console.log('PASS',width,'phone validation, five one-time draft receipts, storage failure/retry and reload');
       await page.close();

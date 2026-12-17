@@ -616,13 +616,21 @@ async function drainDisc(page,final){
     async function choice(page,value){
       await page.locator(`#chatB [data-cv="${value}"]`).last().click();await sleep(page,130);
     }
-    async function purchaseForm(page,price){
+    async function purchaseForm(page,price,flow='buy'){
+      if(flow==='sell'){
+        if(await page.locator('#cl-mobile').inputValue()||!await page.locator('#co-mobile').inputValue())throw Error('Seller identity on wrong side');
+        await page.locator('#cl-mobile').fill('09124445566');
+      }
       await page.locator('#cl-name').fill('خریدار آزمون');await page.locator('#cl-id').fill('1234567891');
       await page.locator('#co-name').fill('فروشنده آزمون');await page.locator('#co-id').fill('9876543210');
       await page.locator('#co-mobile').fill('09123334455');
       await page.locator('#chatB [data-act="cpartySave"]').last().click();await sleep(page,100);
       await page.locator('#cp-postal').fill('1234567890');await page.locator('#cp-addr').fill('نشانی آزمون خرید');
-      await page.locator('#cp-area').fill('70');await page.locator('#cp-price').fill(String(price/10));
+      if(flow==='sell'){
+        if(Number(await page.locator('#cp-price').inputValue())!==price/10||Number(await page.locator('#cp-area').inputValue())!==85)throw Error('Wrong sale prefill');
+      }else{
+        await page.locator('#cp-area').fill('70');await page.locator('#cp-price').fill(String(price/10));
+      }
       await page.locator('#cp-delivery').fill(new Date(Date.now()+864e5).toISOString().slice(0,10));
       await page.locator('#chatB [data-act="cpropSave"]').last().click();await sleep(page,100);
       await page.locator('label.switch:has(#ca-me)').click();await page.locator('label.switch:has(#ca-owner)').click();
@@ -631,8 +639,8 @@ async function drainDisc(page,final){
       await page.locator('#chatB [data-act="cfinalize"]').last().click();await sleep(page,100);
       const before=await page.evaluate(()=>({cost:S.paySession?.cost,state:S.paySession?.state,balance:S.tokens}));
       await page.locator('[data-paygo]').last().click();await sleep(page,200);
-      const after=await page.evaluate(()=>({signed:wd('buy').data.ctr?.finalized,price:wd('buy').data.ctr?.terms.price,
-        code:wd('buy').data.code,balance:S.tokens,contracts:S.contracts.length}));
+      const after=await page.evaluate(flow=>({signed:wd(flow).data.ctr?.finalized,price:wd(flow).data.ctr?.terms.price,
+        code:wd(flow).data.code,balance:S.tokens,contracts:S.contracts.length}),flow);
       if(before.cost!==60||before.state!=='presented'||!after.signed||after.price!==price||after.balance!==before.balance-60)throw Error('Purchase registration failed '+JSON.stringify({before,after}));
       return after;
     }
@@ -668,15 +676,20 @@ async function drainDisc(page,final){
     await run('H15','Seller pricing, accepted offer, internal purchase contract and sale request survive reload',async page=>{
       await send(page,'می‌خوام ملکم رو بفروشم. نارمک ۸۵ متر دو خوابه، سند تک‌برگ، عجله ندارم ولی زیر ۱۱ میلیارد نمی‌فروشم.');
       await drainDisc(page);await walkTo(page,'s_inq',30);
+      const buyer=await page.evaluate(()=>{
+        const d=wd('buy').data;d.budg=12300000000;conInit(d,'buy');save();return JSON.stringify(d);
+      });
       await choice(page,'!yes');await choice(page,'!open');
       const deal=await page.evaluate(()=>wd('sell').data.deal);
-      const signed=await purchaseForm(page,deal);
+      await page.reload({waitUntil:'domcontentloaded'});await sleep(page,300);
+      if(!await page.evaluate(()=>CE.f==='sell'&&E28.ctrKind==='sell'))throw Error('Sale form lost its workflow after reload');
+      const signed=await purchaseForm(page,deal,'sell');
       await choice(page,'!status');
       const before=await page.evaluate(()=>({step:SCRIPTS[CE.f]?.[CE.i]?.id,done:wd('sell').done,req:wd('sell').data.saleReqId,
-        draft:wd('sell').data.sellerContractDraft,buyDraft:wd('buy').data.ctr?.draftCode}));
+        draft:wd('sell').data.sellerContractDraft,saleDraft:wd('sell').data.ctr?.draftCode}));
       await page.reload({waitUntil:'domcontentloaded'});await sleep(page,300);
-      const end=await page.evaluate(()=>({done:wd('sell').done,request:(S.reqs||[]).find(x=>x.id===wd('sell').data.saleReqId),signed:wd('buy').data.ctr?.finalized}));
-      return {ok:deal>0&&signed.price===deal&&before.step==='s_done'&&before.done&&before.req&&before.draft===before.buyDraft&&end.done&&end.signed&&/قرارداد داخلی/.test(end.request?.status||''),info:{deal,signed,before,end}};
+      const end=await page.evaluate(()=>({done:wd('sell').done,request:(S.reqs||[]).find(x=>x.id===wd('sell').data.saleReqId),signed:wd('sell').data.ctr?.finalized,buyer:JSON.stringify(wd('buy').data),wf:S.contracts.at(-1).wfId===wd('sell').id}));
+      return {ok:deal>0&&signed.price===deal&&before.step==='s_done'&&before.done&&before.req&&before.draft===before.saleDraft&&end.buyer===buyer&&end.wf&&end.done&&end.signed&&/قرارداد داخلی/.test(end.request?.status||''),info:{deal,signed,before,end}};
     });
     await run('H16','Personalized investment goal and risk reach a saved report and tracked completed request',async page=>{
       await send(page,'حدود ۳۰ میلیارد تومان سرمایه دارم. می‌خوام یه ملک بخرم که اجاره ماهانه بده.');await drainDisc(page);
